@@ -142,3 +142,24 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
   combination and right-click a world player and the target frame; confirm
   G alone does nothing; a bound combination (Shift+L, quest log, if still
   default) is refused.
+
+## 2026-11-27: one-box shortcut setting (unreleased)
+
+- User feedback: the shortcut setting was clunky (five checkboxes, a
+  separate record button, a three-line note). Replaced with one key box like
+  Key Bindings, plus **Default** (Shift) and **Off** buttons and a one-line
+  status note.
+- Click the box, then press: a modifier pressed and released alone picks
+  Shift/Ctrl/Alt (`OnKeyUp`); a key or mouse button pressed while modifiers
+  are held makes a combination; Escape or right-click cancels; closing the
+  window stops recording. The box lights while recording. The note shows
+  "Saved. Hold X and right-click a player." in green, binding refusals in
+  red (message shortened to fit two lines), and resets when the window
+  reopens.
+- Window height 536 -> 484.
+- Local checks pass.
+- In game, to test: the layout (box, Default, Off on one row; note fits);
+  press and release Shift, Ctrl, Alt alone; G; Shift+G; mouse button 4;
+  a bound key (W) shows the red note; Default and Off; Escape cancels.
+  Unknown: whether the box receives `OnKeyUp` for modifiers on this client
+  (if Shift alone never saves, it doesn't).

@@ -5,14 +5,15 @@ opens around your cursor; click one to perform it at that player.
 
 **Shortcut:** hold **Shift** while you right-click to skip the menu and open
 the wheel straight away. This works on players in the world, unit frames
-(target, focus, party, raid), the friends list, and chat names. If Shift
-clashes with a click-casting addon, switch to Ctrl, Alt, or any other key or
-extra mouse button, or turn the shortcut off with `/ea key off`. To use
-another key, select **Other key** in `/ea config`, click the button next to
-it, and press the key (or type `/ea key g`). Hold Shift, Ctrl, or Alt as you
-press it for a combination such as Shift+G (`/ea key shift+g`); combinations
-must match exactly, as in Key Bindings. The key or combination must have
-nothing bound to it, so holding it never does something else as well.
+(target, focus, party, raid), the friends list, and chat names.
+
+To change it, open `/ea config`, click the **Shortcut** box, and press what
+you want to hold: Shift, Ctrl, or Alt on its own, any key, a combination such
+as Shift+G, or an extra mouse button. **Default** goes back to Shift and
+**Off** turns the shortcut off. Combinations must match exactly, as in Key
+Bindings, and a key or combination that is already bound to something is
+refused, so holding it never does something else as well. `/ea key` does the
+same from chat (`/ea key ctrl`, `/ea key shift+g`, `/ea key off`).
 
 ## Where the menu entry appears
 

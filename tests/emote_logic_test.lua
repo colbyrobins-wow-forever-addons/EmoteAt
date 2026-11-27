@@ -244,8 +244,8 @@ local function bindingOf(key) return bindings[key] end
 local why
 changed, message, why = addon.SetOpenKey(db, "w", bindingOf)
 assert(not changed and why == "bound" and db.openKey == "CUSTOM" and db.customKey == "BUTTON4")
-assert(message == "Emote At: W is already bound to Move Forward. Choose a key with nothing "
-    .. "bound to it, or clear that binding in Key Bindings first.")
+assert(message == "Emote At: W is already bound to Move Forward. Choose another, "
+    .. "or clear it in Key Bindings.")
 changed, message, why = addon.SetOpenKey(db, "nonsense", bindingOf)
 assert(not changed and why == "invalid")
 assert(addon.SetOpenKey(db, "g", bindingOf) and db.customKey == "G", "Unbound keys are accepted")

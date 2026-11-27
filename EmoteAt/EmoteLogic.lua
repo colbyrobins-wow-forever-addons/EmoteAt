@@ -108,8 +108,8 @@ function addon.SetOpenKey(db, text, bindingOf)
     end
     local bound = bindingOf and bindingOf(key)
     if bound then
-        return false, ("Emote At: %s is already bound to %s. Choose a key with nothing bound to it, "
-            .. "or clear that binding in Key Bindings first."):format(addon.KeyComboText(key), bound), "bound"
+        return false, ("Emote At: %s is already bound to %s. Choose another, "
+            .. "or clear it in Key Bindings."):format(addon.KeyComboText(key), bound), "bound"
     end
     db.openKey, db.customKey = "CUSTOM", key
     return true
