@@ -198,6 +198,22 @@ for _, text in ipairs({"", "maybe", "escape", "button1", "button2", "f25", "ab",
     assert(addon.NormalizeKeyName(text) == nil, "Not a usable key: " .. text)
 end
 assert(addon.NormalizeKeyName(nil) == nil)
+-- Combinations with Shift, Ctrl, and Alt, written the way bindings are.
+for text, want in pairs({["shift-g"] = "SHIFT-G", ["Shift+G"] = "SHIFT-G",
+        ["shift+ctrl+f5"] = "CTRL-SHIFT-F5", ["control-alt-button4"] = "ALT-CTRL-BUTTON4",
+        ["shift--"] = "SHIFT--", ["ctrl++"] = "CTRL-+"}) do
+    assert(addon.NormalizeKeyName(text) == want, "Combination " .. text)
+end
+for _, text in ipairs({"shift-", "shift-shift-g", "shift-ctrl", "meta-g", "shift-maybe"}) do
+    assert(addon.NormalizeKeyName(text) == nil, "Not a usable combination: " .. text)
+end
+local base, mods = addon.SplitKeyCombo("ALT-SHIFT-G")
+assert(base == "G" and mods.ALT and mods.SHIFT and not mods.CTRL)
+base, mods = addon.SplitKeyCombo("SHIFT--")
+assert(base == "-" and mods.SHIFT)
+base, mods = addon.SplitKeyCombo("F5")
+assert(base == "F5" and next(mods) == nil)
+assert(addon.KeyComboText("CTRL-SHIFT-G") == "Ctrl+Shift+G" and addon.KeyComboText("G") == "G")
 lines = addon.RunCommand(db, "key g")
 assert(db.openKey == "CUSTOM" and db.customKey == "G"
     and lines[1] == "Emote At: G + right-click opens the wheel.")
@@ -237,6 +253,13 @@ assert(addon.SetOpenKey(db, "ctrl", bindingOf) and db.openKey == "CTRL", "Modifi
 lines = addon.RunCommand(db, "key 1", {BindingOf = bindingOf})
 assert(lines[1]:find("1 is already bound to Action Button 1") and db.openKey == "CTRL",
     "The slash command refuses bound keys too")
+bindings["SHIFT-W"] = "Toggle Autorun"
+changed, message = addon.SetOpenKey(db, "shift+w", bindingOf)
+assert(not changed and message:find("Shift%+W is already bound to Toggle Autorun"),
+    "Combinations are checked as combinations")
+lines = addon.RunCommand(db, "key ctrl+w", {BindingOf = bindingOf})
+assert(db.customKey == "CTRL-W" and lines[1] == "Emote At: Ctrl+W + right-click opens the wheel.",
+    "Ctrl+W is free even though W is bound")
 lines = addon.RunCommand(db, "key h", {BindingOf = bindingOf})
 assert(db.openKey == "CUSTOM" and db.customKey == "H" and lines[1]:find("^Emote At: H %+"))
 addon.RunCommand(db, "key shift")

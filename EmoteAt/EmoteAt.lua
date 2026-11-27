@@ -62,10 +62,28 @@ local function ShortcutKeyDown()
     if key == "CTRL" then return IsControlKeyDown() == true end
     if key == "ALT" then return IsAltKeyDown() == true end
     if key == "CUSTOM" and IsKeyDown and db.customKey then
-        local ok, down = pcall(IsKeyDown, db.customKey)
+        -- Modifiers must match exactly, as with Key Bindings: Shift+G does
+        -- not fire on G alone or on Ctrl+Shift+G.
+        local base, mods = addon.SplitKeyCombo(db.customKey)
+        if (IsShiftKeyDown() == true) ~= (mods.SHIFT == true)
+            or (IsControlKeyDown() == true) ~= (mods.CTRL == true)
+            or (IsAltKeyDown() == true) ~= (mods.ALT == true) then
+            return false
+        end
+        local ok, down = pcall(IsKeyDown, base)
         return ok and down == true
     end
     return false
+end
+
+-- The key just pressed, with the modifiers held: "G" -> "SHIFT-G".
+function addon.HeldCombo(key)
+    local parts = {}
+    if IsAltKeyDown() == true then parts[#parts + 1] = "ALT" end
+    if IsControlKeyDown() == true then parts[#parts + 1] = "CTRL" end
+    if IsShiftKeyDown() == true then parts[#parts + 1] = "SHIFT" end
+    parts[#parts + 1] = key
+    return table.concat(parts, "-")
 end
 
 -- Key + right-click opens the wheel, after this click finishes so its release

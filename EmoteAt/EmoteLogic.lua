@@ -25,11 +25,9 @@ for _, name in ipairs({
     "NUMPADDIVIDE", "NUMPADDECIMAL",
 }) do NAMED_KEYS[name] = true end
 
--- A key name as IsKeyDown takes it ("G", "F5", "NUMPAD3", "BUTTON4", "`"),
--- or nil when it is not a key that can be the shortcut.
-function addon.NormalizeKeyName(text)
-    if type(text) ~= "string" then return nil end
-    local key = text:match("^%s*(.-)%s*$"):upper()
+-- A single key as IsKeyDown takes it ("G", "F5", "NUMPAD3", "BUTTON4", "`"),
+-- or nil.
+local function BaseKey(key)
     if key:match("^[%u%d]$") or key:match("^%p$") or NAMED_KEYS[key] then return key end
     local f = tonumber(key:match("^F(%d%d?)$"))
     if f and f >= 1 and f <= 24 then return key end
@@ -37,6 +35,59 @@ function addon.NormalizeKeyName(text)
     local button = tonumber(key:match("^BUTTON(%d%d?)$"))
     if button and button >= 3 and button <= 31 then return key end
     return nil
+end
+
+-- Modifiers in the order the game writes them in bindings: "ALT-CTRL-SHIFT-G".
+local MODIFIER_ORDER = {"ALT", "CTRL", "SHIFT"}
+local MODIFIER_NAMES = {ALT = "ALT", CTRL = "CTRL", CONTROL = "CTRL", SHIFT = "SHIFT"}
+
+-- A key, with any Shift, Ctrl, and Alt modifiers, as the game names it in
+-- bindings ("G", "SHIFT-G", "CTRL-SHIFT-F5", "SHIFT--" for Shift + minus).
+-- Accepts "-" or "+" between parts, in any order. nil when it is not a key
+-- that can be the shortcut.
+function addon.NormalizeKeyName(text)
+    if type(text) ~= "string" then return nil end
+    local rest = text:match("^%s*(.-)%s*$"):upper()
+    local mods = {}
+    while true do
+        local word, after = rest:match("^(%u+)[%-%+](.+)$")
+        local mod = word and MODIFIER_NAMES[word]
+        if not mod or mods[mod] then break end
+        mods[mod] = true
+        rest = after
+    end
+    local key = BaseKey(rest)
+    if not key then return nil end
+    local parts = {}
+    for _, mod in ipairs(MODIFIER_ORDER) do
+        if mods[mod] then parts[#parts + 1] = mod end
+    end
+    parts[#parts + 1] = key
+    return table.concat(parts, "-")
+end
+
+-- Splits a NormalizeKeyName result into its key and a set of modifiers:
+-- "CTRL-SHIFT-G" -> "G", {CTRL = true, SHIFT = true}.
+function addon.SplitKeyCombo(combo)
+    local mods = {}
+    while true do
+        local mod, after = combo:match("^(%u+)%-(.+)$")
+        if not (mod and MODIFIER_NAMES[mod]) then break end
+        mods[mod] = true
+        combo = after
+    end
+    return combo, mods
+end
+
+-- "CTRL-SHIFT-G" -> "Ctrl+Shift+G", for messages and the settings window.
+function addon.KeyComboText(combo)
+    local key, mods = addon.SplitKeyCombo(combo)
+    local parts = {}
+    for _, mod in ipairs(MODIFIER_ORDER) do
+        if mods[mod] then parts[#parts + 1] = addon.OPEN_KEYS[mod] end
+    end
+    parts[#parts + 1] = key
+    return table.concat(parts, "+")
 end
 
 -- Sets the shortcut from a word or key name: shift, ctrl, alt, off, or any
@@ -58,7 +109,7 @@ function addon.SetOpenKey(db, text, bindingOf)
     local bound = bindingOf and bindingOf(key)
     if bound then
         return false, ("Emote At: %s is already bound to %s. Choose a key with nothing bound to it, "
-            .. "or clear that binding in Key Bindings first."):format(key, bound), "bound"
+            .. "or clear that binding in Key Bindings first."):format(addon.KeyComboText(key), bound), "bound"
     end
     db.openKey, db.customKey = "CUSTOM", key
     return true
@@ -67,7 +118,7 @@ end
 -- How the current shortcut key is named in messages, or nil when Other key
 -- is chosen but no key is set yet.
 function addon.OpenKeyName(db)
-    if db.openKey == "CUSTOM" then return db.customKey end
+    if db.openKey == "CUSTOM" then return db.customKey and addon.KeyComboText(db.customKey) end
     return addon.OPEN_KEYS[db.openKey]
 end
 

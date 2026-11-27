@@ -325,6 +325,29 @@ hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
 RunTimers()
 assert(addon.IsWheelShown() and rawget(wheel, "target").name == "Pal", "G + right-click on a menu")
 addon.HideWheel()
+-- Shift+G needs exactly Shift held with G.
+SlashCmdList.EMOTEAT("key shift+g")
+assert(EmoteAtDB.customKey == "SHIFT-G")
+hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
+RunTimers()
+assert(not addon.IsWheelShown(), "G alone does nothing once the key is Shift+G")
+shiftDown = true
+events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
+RunTimers()
+assert(addon.IsWheelShown(), "Shift+G + right-click opens the wheel")
+addon.HideWheel()
+ctrlDown = true
+hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
+RunTimers()
+assert(not addon.IsWheelShown(), "Ctrl+Shift+G is not Shift+G")
+ctrlDown = false
+keysDown.G = nil
+hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
+RunTimers()
+assert(not addon.IsWheelShown(), "Shift alone is not Shift+G")
+shiftDown = false
+keysDown.G = true
+SlashCmdList.EMOTEAT("key g")
 local RealIsKeyDown = IsKeyDown
 IsKeyDown = function() error("no such key") end
 hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
@@ -446,9 +469,26 @@ assert(EmoteAtDB.openKey == "CUSTOM" and capture.text_ == "Set key" and not capt
 capture.scripts.OnClick(capture, "LeftButton")
 capture.scripts.OnKeyDown(capture, "J")
 assert(EmoteAtDB.openKey == "CUSTOM" and EmoteAtDB.customKey == "J")
+-- Modifiers held while recording make a combination.
+capture.scripts.OnClick(capture, "LeftButton")
+shiftDown, ctrlDown = true, true
+capture.scripts.OnKeyDown(capture, "LSHIFT")
+assert(capture.text_ == "Press a key...", "Still waiting while only modifiers are down")
+capture.scripts.OnKeyDown(capture, "K")
+assert(EmoteAtDB.customKey == "CTRL-SHIFT-K" and capture.text_ == "Ctrl+Shift+K")
+ctrlDown = false
+capture.scripts.OnClick(capture, "LeftButton")
+capture.scripts.OnClick(capture, "Button4")
+assert(EmoteAtDB.customKey == "SHIFT-BUTTON4", "Shift with a mouse button")
+bindings["SHIFT-L"] = "TOGGLEQUESTLOG"
+capture.scripts.OnClick(capture, "LeftButton")
+capture.scripts.OnKeyDown(capture, "L")
+assert(EmoteAtDB.customKey == "SHIFT-BUTTON4" and keyNoteText():find("Shift%+L is already bound"),
+    "Bound combinations are refused")
+shiftDown = false
 -- The slash command checks bindings too.
 SlashCmdList.EMOTEAT("key w")
-assert(EmoteAtDB.customKey == "J" and chat[#chat]:find("already bound"))
+assert(EmoteAtDB.customKey == "SHIFT-BUTTON4" and chat[#chat]:find("already bound"))
 checks[1].scripts.OnClick(checks[1])
 
 -- Typing an emote and leaving the box saves it; bad text is put back.

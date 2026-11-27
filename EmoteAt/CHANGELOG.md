@@ -11,7 +11,9 @@
   1.0.0 stays off.
 - **Any key as the shortcut.** Select **Other key** in the settings window,
   click its button, and press a key or extra mouse button (or type
-  `/ea key g`). Keys already bound to something in Key Bindings are refused.
+  `/ea key g`). Hold Shift, Ctrl, or Alt while you press it for a
+  combination such as Shift+G. Keys and combinations already bound to
+  something in Key Bindings are refused.
 
 ## 1.0.0 - 2026-11-26
 

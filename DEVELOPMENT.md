@@ -125,3 +125,20 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
   pressing W (or 1) is refused with "already bound to ..."; an unbound key or
   mouse button 4/5 is accepted; `GetBindingAction` works on this client (if
   bound keys are accepted, it doesn't).
+
+## 2026-11-27: modifier combinations for Other key (unreleased)
+
+- `customKey` may carry modifiers in binding form: `SHIFT-G`,
+  `CTRL-SHIFT-F5` (order ALT, CTRL, SHIFT; `SHIFT--` is Shift + minus).
+  `/ea key shift+g` (or `shift-g`) sets one; recording in the window adds
+  the modifiers held when the key is pressed. Shown as "Ctrl+Shift+G".
+- Detection requires an exact modifier match, like Key Bindings: Shift+G
+  does not fire on G alone or on Ctrl+Shift+G. The binding check looks up
+  the full combination, so Ctrl+W is allowed even though W is bound.
+- The window's note grew to three lines; the emotes section moved down 16px
+  and the record button widened to 140px.
+- Local checks pass.
+- In game, to test: record Shift+G and Ctrl+Shift+a key; hold the
+  combination and right-click a world player and the target frame; confirm
+  G alone does nothing; a bound combination (Shift+L, quest log, if still
+  default) is refused.

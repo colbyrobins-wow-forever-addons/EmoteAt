@@ -14,8 +14,10 @@ local slotBoxes = {}
 local addButton, removeButton, captureButton, keyNote
 local capturing = false
 local KEY_NOTE = "Select Other key, click the button, then press a key or an extra "
-    .. "mouse button that has nothing bound to it."
--- Shift, Ctrl, and Alt have their own choices, so recording ignores them.
+    .. "mouse button that has nothing bound to it. Hold Shift, Ctrl, or Alt as "
+    .. "you press it for a combination such as Shift+G."
+-- Shift, Ctrl, and Alt alone have their own choices; while recording they
+-- only count as part of a combination.
 local MODIFIER_KEYS = {
     LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
 }
@@ -33,7 +35,7 @@ function addon.RefreshSettings()
     if capturing then
         captureButton:SetText("Press a key...")
     else
-        captureButton:SetText(db.customKey or "Set key")
+        captureButton:SetText(db.customKey and addon.KeyComboText(db.customKey) or "Set key")
     end
     keyNote:SetText(KEY_NOTE)
     keyNote:SetTextColor(1, 1, 1)
@@ -96,7 +98,7 @@ local function Captured(key)
     if MODIFIER_KEYS[key] then return end   -- keep waiting
     StopCapture()
     if key == "ESCAPE" then return end
-    local message = Apply(addon.SetOpenKey, key, addon.BindingOf)
+    local message = Apply(addon.SetOpenKey, addon.HeldCombo(key), addon.BindingOf)
     if message then
         keyNote:SetText(message:gsub("^Emote At: ", ""))
         keyNote:SetTextColor(1, 0.3, 0.3)
@@ -124,7 +126,7 @@ end
 
 local function CaptureButton(parent, x, y)
     captureButton = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    captureButton:SetSize(120, 22)
+    captureButton:SetSize(140, 22)
     captureButton:SetPoint("TOPLEFT", x, y)
     captureButton:RegisterForClicks("AnyUp")
     captureButton:SetScript("OnClick", function(_, mouseButton)
@@ -175,7 +177,7 @@ local function CreatePanel(standalone)
     panel = CreateFrame("Frame", "EmoteAtSettings", UIParent,
         standalone and "BasicFrameTemplateWithInset" or nil)
     panel.name = "Emote At"
-    panel:SetSize(380, 520)
+    panel:SetSize(380, 536)
     local top = -16
     if standalone then
         top = -30
@@ -206,10 +208,10 @@ local function CreatePanel(standalone)
     CaptureButton(panel, 120, top - 98)
     keyNote = Hint(panel, KEY_NOTE, top - 126)
 
-    Heading(panel, "Wheel emotes", top - 166)
+    Heading(panel, "Wheel emotes", top - 182)
     Hint(panel, "Type an emote name such as wave, hug, or roar, then press Enter. "
-        .. "Slot 1 is at the top of the wheel; the rest go clockwise.", top - 184)
-    local gridTop = top - 220
+        .. "Slot 1 is at the top of the wheel; the rest go clockwise.", top - 200)
+    local gridTop = top - 236
     for slot = 1, addon.MAX_SLOTS do
         local column = slot > ROWS and 1 or 0
         local row = (slot - 1) % ROWS
