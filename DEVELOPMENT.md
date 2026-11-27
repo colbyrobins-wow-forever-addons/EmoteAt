@@ -36,6 +36,15 @@ The TOC shows 0.1.0 as a placeholder; no version has been released. Before the
 first CurseForge publish, add `## X-Curse-Project-ID` to the TOC and the
 `CF_API_TOKEN` repository secret, and create the `release/` upload kit.
 
+## 2026-11-26: No center disc, smaller buttons
+
+- At the user's request, removed the center disc; the "Emote at" caption and
+  name (or hovered emote) still float in the middle. Buttons shrink from 62 to
+  52 pixels across (58 when hovered), on a ring of radius 108 instead of 122.
+- Local: luacheck clean; both Lua suites pass via `scripts/check.ps1`.
+- In game: pending. Check that the longest labels (Applaud, Salute) fit.
+- No version change.
+
 ## 2026-11-26: Wheel without a backdrop
 
 - At the user's request, removed the large background disc and its rings: the

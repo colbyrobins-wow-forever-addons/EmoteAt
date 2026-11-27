@@ -4,10 +4,10 @@
 -- art files and no atlases that this client might lack.
 local _, addon = ...
 
-local RADIUS = 122          -- ring radius, to the button centers
-local SLOT = 62             -- button diameter at rest
-local SLOT_GROW = 8         -- extra diameter when hovered
-local CENTER = 96           -- center display diameter
+local RADIUS = 108          -- ring radius, to the button centers
+local SLOT = 52             -- button diameter at rest
+local SLOT_GROW = 6         -- extra diameter when hovered
+local CENTER = 96           -- center text area, and the pointer's start gap
 local OUTER = RADIUS + SLOT / 2 + 16
 local RING = 3              -- gold trim width
 local GROW_SPEED = 8        -- hover animation, full grow per 1/8 second
@@ -155,7 +155,7 @@ local function GetButton(i)
     button.trim, button.fill = TrimmedDisc(button, SLOT, FILL_HI, FILL_LO)
     button.text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     button.text:SetPoint("CENTER")
-    button.text:SetWidth(SLOT - 8)
+    button.text:SetWidth(SLOT - 4)
     button.text:SetShadowOffset(1, -1)
     button.grow = 0
     button:SetScript("OnEnter", OnButtonEnter)
@@ -238,11 +238,10 @@ local function Build()
         end
     end
 
-    -- Center display.
+    -- Center display: text only, no disc behind it.
     wheel.center = CreateFrame("Frame", nil, wheel)
     wheel.center:SetSize(CENTER, CENTER)
     wheel.center:SetPoint("CENTER")
-    TrimmedDisc(wheel.center, CENTER, FILL_HI, FILL_LO)
     wheel.caption = wheel.center:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     wheel.caption:SetPoint("BOTTOM", wheel.center, "CENTER", 0, 4)
     wheel.caption:SetTextColor(0.75, 0.68, 0.55)
