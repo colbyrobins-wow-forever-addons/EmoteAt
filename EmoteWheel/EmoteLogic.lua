@@ -130,6 +130,33 @@ function addon.EmoteTarget(target, api)
     return target.name or target.unit
 end
 
+-- The unit a Shift + right-click landed on, or nil. focus is the frame under
+-- the cursor: the game world (WorldFrame) means the player under the cursor,
+-- and a unit frame (or a child of one) means its unit. Players only.
+function addon.ShiftClickUnit(focus, api)
+    if type(focus) ~= "table" then return nil end
+    local unit
+    if focus == api.WorldFrame then
+        unit = "mouseover"
+    else
+        local frame = focus
+        for _ = 1, 4 do
+            if type(frame) ~= "table" then break end
+            local value = frame.GetAttribute and frame:GetAttribute("unit")
+            if type(value) ~= "string" then value = rawget(frame, "unit") end
+            if type(value) == "string" and value ~= "" then
+                unit = value
+                break
+            end
+            frame = frame.GetParent and frame:GetParent()
+        end
+    end
+    if not unit or api.UnitExists(unit) ~= true or api.UnitIsPlayer(unit) ~= true then
+        return nil
+    end
+    return unit
+end
+
 -- Label shown in the wheel's center.
 function addon.TargetLabel(target)
     if type(target) ~= "table" then return "Emote" end

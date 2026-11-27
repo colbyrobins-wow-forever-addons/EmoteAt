@@ -95,12 +95,41 @@ SlashCmdList.EMOTEWHEEL = function(msg)
     end
 end
 
+local function MouseFocus()
+    if GetMouseFoci then
+        local foci = GetMouseFoci()
+        return type(foci) == "table" and foci[1] or nil
+    end
+    return GetMouseFocus and GetMouseFocus() or nil
+end
+
+-- Shift + right-click on a player in the world or on a unit frame. The game
+-- opens no menu for these with Shift held, so the menu hook never sees them.
+local function OnGlobalMouseUp(button)
+    if button ~= "RightButton" or not db.shiftOpen or not IsShiftKeyDown() then return end
+    local unit = addon.ShiftClickUnit(MouseFocus(), {
+        WorldFrame = WorldFrame,
+        UnitExists = UnitExists,
+        UnitIsPlayer = UnitIsPlayer,
+    })
+    if not unit then return end
+    local target = addon.TargetFromMenu({unit = unit}, ClientApi())
+    -- Open after this click finishes, so its release cannot close the wheel.
+    if target then C_Timer.After(0, function() OpenFor(target) end) end
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
-events:SetScript("OnEvent", function(self, _, name)
-    if name ~= addonName then return end
+events:SetScript("OnEvent", function(self, event, arg1)
+    if event == "GLOBAL_MOUSE_UP" then
+        -- Guarded: unit checks can meet restricted values in some instances.
+        pcall(OnGlobalMouseUp, arg1)
+        return
+    end
+    if arg1 ~= addonName then return end
     self:UnregisterEvent("ADDON_LOADED")
     EmoteWheelDB = addon.LoadDB(EmoteWheelDB)
     db = EmoteWheelDB
     HookMenus()
+    pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_UP")
 end)

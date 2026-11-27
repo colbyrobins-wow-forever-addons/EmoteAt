@@ -79,6 +79,33 @@ assert(addon.EmoteTarget(nil, api) == nil, "No target emotes at no one")
 assert(addon.TargetLabel({name = "Pal-Faraway"}) == "Emote at\nPal")
 assert(addon.TargetLabel(nil) == "Emote")
 
+-- Shift + right-click targets
+local world = {}
+local present = {mouseover = true, target = true, party1 = true, npc = true}
+local clickApi = {
+    WorldFrame = world,
+    UnitExists = function(u) return present[u] == true end,
+    UnitIsPlayer = function(u) return u ~= "npc" end,
+}
+local function Frame(unitAttr, unitField, parent)
+    return {
+        unit = unitField,
+        GetAttribute = function(_, key) if key == "unit" then return unitAttr end end,
+        GetParent = function() return parent end,
+    }
+end
+assert(addon.ShiftClickUnit(world, clickApi) == "mouseover", "World click uses the mouseover player")
+assert(addon.ShiftClickUnit(Frame("target"), clickApi) == "target", "Secure unit frame attribute")
+assert(addon.ShiftClickUnit(Frame(nil, "party1"), clickApi) == "party1", "Frame unit field")
+assert(addon.ShiftClickUnit(Frame(nil, nil, Frame(nil, nil, Frame("target"))), clickApi) == "target",
+    "A child of a unit frame uses the frame's unit")
+assert(addon.ShiftClickUnit(Frame("npc"), clickApi) == nil, "NPCs are ignored")
+assert(addon.ShiftClickUnit(Frame("raid9"), clickApi) == nil, "Missing units are ignored")
+assert(addon.ShiftClickUnit(Frame(nil), clickApi) == nil, "Frames without a unit are ignored")
+assert(addon.ShiftClickUnit(nil, clickApi) == nil)
+present.mouseover = nil
+assert(addon.ShiftClickUnit(world, clickApi) == nil, "Empty ground is ignored")
+
 -- Commands
 db = addon.LoadDB(nil)
 local lines, open = addon.RunCommand(db, "")

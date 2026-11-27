@@ -4,7 +4,8 @@ Right-click a player or a friend and choose **Emote Wheel**. A ring of emotes
 opens around your cursor; click one to perform it at that player.
 
 **Shortcut:** hold **Shift** while you right-click to skip the menu and open
-the wheel straight away. It is on by default; turn it off with `/ew shift off`
+the wheel straight away. This works on players in the world, unit frames
+(target, focus, party, raid), the friends list, and chat names. It is on by default; turn it off with `/ew shift off`
 if it clashes with a click-casting addon.
 
 ## Where the menu entry appears

@@ -36,6 +36,24 @@ The TOC shows 0.1.0 as a placeholder; no version has been released. Before the
 first CurseForge publish, add `## X-Curse-Project-ID` to the TOC and the
 `CF_API_TOKEN` repository secret, and create the `release/` upload kit.
 
+## 2026-11-26: Shift + right-click fix for unit frames and the world
+
+- In game (user report, commit `1420cae`): Shift + right-click on the target
+  frame and on a player in the world did nothing, with no menu and no wheel.
+  The plain menu entry worked. With Shift held, the client opens no menu
+  there, so the menu hook never ran.
+- Fix: watch `GLOBAL_MOUSE_UP`. On a Shift + right-click release, the wheel
+  opens for the player under the cursor (`mouseover`, for clicks on
+  WorldFrame) or the unit frame's unit. It opens one frame later so the
+  release cannot close it. Players only. The menu path stays for menus that
+  still open with Shift held (friends list, chat).
+- Local: luacheck clean; both Lua suites pass via `scripts/check.ps1`.
+- In game: pending. Retest on the target frame, world players, party/raid
+  frames, the friends list, and chat names. Also check that `GLOBAL_MOUSE_UP`
+  fires on this client after a right-click in the world, and that Shift +
+  right-click camera turning does not open the wheel.
+- No version change.
+
 ## 2026-11-26: Shift + right-click shortcut
 
 - Holding Shift while right-clicking a player or friend closes the menu on the

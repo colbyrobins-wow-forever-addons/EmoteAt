@@ -178,6 +178,45 @@ hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
 RunTimers()
 assert(addon.IsWheelShown())
 addon.HideWheel()
+
+-- Shift + right-click with no menu: the target frame and the game world.
+assert(events.events.GLOBAL_MOUSE_UP, "Mouse releases are watched after load")
+UnitIsPlayer = function(unit) return unit ~= "npc" end
+local focus
+GetMouseFoci = function() return {focus} end
+WorldFrame = {}
+local targetFrame = {GetAttribute = function(_, key) if key == "unit" then return "target" end end}
+units.target = "Bob"
+focus = targetFrame
+events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
+assert(not addon.IsWheelShown(), "Opens after the click finishes")
+RunTimers()
+assert(addon.IsWheelShown() and rawget(wheel, "target").name == "Bob", "Target frame opens the wheel")
+addon.HideWheel()
+units.mouseover = "Stranger"
+focus = WorldFrame
+events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
+RunTimers()
+assert(addon.IsWheelShown() and rawget(wheel, "target").name == "Stranger", "World player opens the wheel")
+addon.HideWheel()
+events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "LeftButton")
+RunTimers()
+assert(not addon.IsWheelShown(), "Shift + left-click does nothing")
+shiftDown = false
+events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
+RunTimers()
+assert(not addon.IsWheelShown(), "Right-click without Shift does nothing")
+shiftDown = true
+SlashCmdList.EMOTEWHEEL("shift off")
+events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
+RunTimers()
+assert(not addon.IsWheelShown(), "Shortcut off ignores world clicks")
+SlashCmdList.EMOTEWHEEL("shift on")
+units.mouseover = "npc"
+UnitIsPlayer = function() error("restricted") end
+events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
+RunTimers()
+assert(not addon.IsWheelShown(), "Errors from unit checks are contained")
 shiftDown = false
 
 -- A DoEmote error is reported instead of breaking the click.
