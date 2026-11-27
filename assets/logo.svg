@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
+  <!-- Emote At logo: an "@" inside a ring of gold-trimmed emote buttons,
+       one of them hovered with a pointer, echoing the in-game wheel. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%">
+      <stop offset="0" stop-color="#2b2014"/>
+      <stop offset="0.6" stop-color="#140e08"/>
+      <stop offset="1" stop-color="#050302"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff0b8"/>
+      <stop offset="0.35" stop-color="#ffd35e"/>
+      <stop offset="0.7" stop-color="#c38a24"/>
+      <stop offset="1" stop-color="#7a5210"/>
+    </linearGradient>
+    <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a2b17"/>
+      <stop offset="1" stop-color="#0f0a05"/>
+    </linearGradient>
+    <linearGradient id="fillHover" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a5a1f"/>
+      <stop offset="1" stop-color="#2a1a07"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0.45" stop-color="#ffc850" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#ffc850" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="centerGlow">
+      <stop offset="0" stop-color="#ffcf6a" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffcf6a" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity="0.7"/>
+    </filter>
+  </defs>
+
+  <rect width="400" height="400" fill="url(#bg)"/>
+  <circle cx="200" cy="200" r="120" fill="url(#centerGlow)"/>
+
+  <!-- Ring of eight buttons at radius 140; slot 2 (upper right) is hovered. -->
+  <g filter="url(#shadow)">
+    <circle cx="200" cy="60" r="28" fill="url(#fill)" stroke="url(#gold)" stroke-width="5"/>
+    <circle cx="299" cy="101" r="46" fill="url(#glow)"/>
+    <circle cx="299" cy="101" r="32" fill="url(#fillHover)" stroke="url(#gold)" stroke-width="6"/>
+    <circle cx="340" cy="200" r="28" fill="url(#fill)" stroke="url(#gold)" stroke-width="5"/>
+    <circle cx="299" cy="299" r="28" fill="url(#fill)" stroke="url(#gold)" stroke-width="5"/>
+    <circle cx="200" cy="340" r="28" fill="url(#fill)" stroke="url(#gold)" stroke-width="5"/>
+    <circle cx="101" cy="299" r="28" fill="url(#fill)" stroke="url(#gold)" stroke-width="5"/>
+    <circle cx="60" cy="200" r="28" fill="url(#fill)" stroke="url(#gold)" stroke-width="5"/>
+    <circle cx="101" cy="101" r="28" fill="url(#fill)" stroke="url(#gold)" stroke-width="5"/>
+  </g>
+
+  <!-- Pointer from the center toward the hovered button. -->
+  <line x1="262" y1="138" x2="279" y2="121" stroke="#ffe08a" stroke-width="5"
+        stroke-linecap="round" opacity="0.9"/>
+
+  <!-- The "@". -->
+  <text x="200" y="192" text-anchor="middle" dominant-baseline="central"
+        font-family="Georgia, 'Times New Roman', serif" font-weight="bold"
+        font-size="170" fill="url(#gold)" stroke="#3a2608" stroke-width="2"
+        filter="url(#shadow)">@</text>
+</svg>
