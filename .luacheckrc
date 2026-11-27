@@ -24,6 +24,8 @@ read_globals = {
     "GetCursorPosition",
     "GetMouseFoci",
     "GetMouseFocus",
+    "IsAltKeyDown",
+    "IsControlKeyDown",
     "IsShiftKeyDown",
     "issecretvalue",
     "Menu",

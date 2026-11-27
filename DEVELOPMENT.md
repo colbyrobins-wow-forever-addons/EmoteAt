@@ -53,3 +53,17 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
   `/ea`, after a client restart), enemy players, party/raid frames, Shift +
   right-click on the friends list and chat names, Shift + right-drag camera
   turning, combat and instances, and the Battle.net friend menu.
+
+## 2026-11-27: choosable shortcut key (unreleased)
+
+- `/ea key shift|ctrl|alt|off` picks the key held with right-click to open
+  the wheel. Saved as `openKey`; 1.0.0's `shiftOpen = false` becomes `OFF`.
+  `/ea shift on|off` still works. Both shortcut paths (the menu hook and
+  `GLOBAL_MOUSE_UP`) share one deferred open, so a click seen by both opens
+  one wheel.
+- Local checks pass (luacheck, both test suites, TOC check).
+- In game, to test: `/ea key ctrl` and `/ea key alt` on a world player, the
+  target frame, the friends list, and a chat name. Unknown: whether Ctrl or
+  Alt + right-click opens a menu there (if it does, the wheel should replace
+  it). Also confirm Shift then does nothing, `/ea key off`, and that the
+  setting survives `/reload`.

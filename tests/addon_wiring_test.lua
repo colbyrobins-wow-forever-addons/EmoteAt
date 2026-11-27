@@ -62,8 +62,10 @@ local emotes = {}
 DoEmote = function(token, target) emotes[#emotes + 1] = {token, target} end
 SlashCmdList = {}
 
-local shiftDown = false
+local shiftDown, ctrlDown, altDown = false, false, false
 IsShiftKeyDown = function() return shiftDown end
+IsControlKeyDown = function() return ctrlDown end
+IsAltKeyDown = function() return altDown end
 local timers = {}
 C_Timer = {After = function(_, fn) timers[#timers + 1] = fn end}
 local function RunTimers()
@@ -174,7 +176,7 @@ assert(slotButtons[12].shown == false and slotButtons[11].shown == true)
 
 -- Shift + right-click swaps the menu for the wheel (on by default).
 addon.HideWheel()
-assert(EmoteAtDB.shiftOpen == true, "Shift shortcut is on by default")
+assert(EmoteAtDB.openKey == "SHIFT", "Shift shortcut is on by default")
 root = NewRoot()
 hooks.MENU_UNIT_FRIEND(nil, root, {name = "Pal"})
 RunTimers()
@@ -192,14 +194,31 @@ root = NewRoot()
 hooks.MENU_UNIT_FRIEND(nil, root, {isSelf = true, name = "Me"})
 RunTimers()
 assert(menusClosed == 1 and not addon.IsWheelShown(), "Shift on your own menu does nothing")
-SlashCmdList.EMOTEAT("shift off")
-assert(EmoteAtDB.shiftOpen == false and chat[#chat]:find("off"))
+SlashCmdList.EMOTEAT("key off")
+assert(EmoteAtDB.openKey == "OFF" and chat[#chat]:find("off"))
 root = NewRoot()
 hooks.MENU_UNIT_FRIEND(nil, root, {name = "Pal"})
 RunTimers()
 assert(menusClosed == 1 and not addon.IsWheelShown(), "Shortcut off keeps the menu")
+-- Another key: Shift no longer opens the wheel, Ctrl does.
+SlashCmdList.EMOTEAT("key ctrl")
+hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
+RunTimers()
+assert(menusClosed == 1 and not addon.IsWheelShown(), "Shift does nothing once the key is Ctrl")
+shiftDown, ctrlDown = false, true
+hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
+RunTimers()
+assert(menusClosed == 2 and addon.IsWheelShown(), "Ctrl + right-click opens the wheel")
+addon.HideWheel()
+SlashCmdList.EMOTEAT("key alt")
+ctrlDown, altDown = false, true
+hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
+RunTimers()
+assert(menusClosed == 3 and addon.IsWheelShown(), "Alt + right-click opens the wheel")
+addon.HideWheel()
+altDown, shiftDown = false, true
 SlashCmdList.EMOTEAT("shift on")
-assert(EmoteAtDB.shiftOpen == true)
+assert(EmoteAtDB.openKey == "SHIFT")
 -- A client without Menu.GetManager still opens the wheel.
 Menu.GetManager = nil
 hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
@@ -240,6 +259,29 @@ events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
 RunTimers()
 assert(not addon.IsWheelShown(), "Shortcut off ignores world clicks")
 SlashCmdList.EMOTEAT("shift on")
+-- A click that both opens a menu and lands on a unit frame opens one wheel.
+local showCount = 0
+local RealShowWheel = addon.ShowWheel
+addon.ShowWheel = function(...) showCount = showCount + 1 return RealShowWheel(...) end
+focus = targetFrame
+events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
+hooks.MENU_UNIT_TARGET(nil, NewRoot(), {unit = "target"})
+RunTimers()
+assert(showCount == 1 and addon.IsWheelShown(), "One click opens the wheel once")
+addon.ShowWheel = RealShowWheel
+addon.HideWheel()
+-- The world path follows the chosen key too.
+SlashCmdList.EMOTEAT("key ctrl")
+events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
+RunTimers()
+assert(not addon.IsWheelShown(), "Shift + right-click on a frame does nothing once the key is Ctrl")
+shiftDown, ctrlDown = false, true
+events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
+RunTimers()
+assert(addon.IsWheelShown(), "Ctrl + right-click on a frame opens the wheel")
+addon.HideWheel()
+shiftDown, ctrlDown = true, false
+SlashCmdList.EMOTEAT("key shift")
 units.mouseover = "npc"
 UnitIsPlayer = function() error("restricted") end
 events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")

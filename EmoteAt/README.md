@@ -5,8 +5,9 @@ opens around your cursor; click one to perform it at that player.
 
 **Shortcut:** hold **Shift** while you right-click to skip the menu and open
 the wheel straight away. This works on players in the world, unit frames
-(target, focus, party, raid), the friends list, and chat names. It is on by default; turn it off with `/ea shift off`
-if it clashes with a click-casting addon.
+(target, focus, party, raid), the friends list, and chat names. If Shift
+clashes with a click-casting addon, switch to `/ea key ctrl` or
+`/ea key alt`, or turn the shortcut off with `/ea key off`.
 
 ## Where the menu entry appears
 
@@ -29,7 +30,7 @@ friend has to be nearby for the emote to name them, as with typing `/wave Name`.
 | Command | What it does |
 | --- | --- |
 | `/ea` or `/emoteat` | Open the wheel for your current target (or no one) |
-| `/ea shift on` / `off` | Turn the Shift + right-click shortcut on or off |
+| `/ea key shift` / `ctrl` / `alt` / `off` | Choose the key you hold while you right-click, or turn the shortcut off |
 | `/ea list` | Show the wheel's emotes |
 | `/ea set <slot> <emote> [label]` | Change a slot, e.g. `/ea set 3 kiss Smooch` |
 | `/ea add <emote> [label]` | Add a slot (up to 16) |

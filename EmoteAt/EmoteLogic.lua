@@ -5,6 +5,13 @@ local _, addon = ...
 addon.MIN_SLOTS = 4
 addon.MAX_SLOTS = 16
 
+-- Keys that can be held with right-click to open the wheel straight away,
+-- with the name shown in messages. "OFF" turns the shortcut off.
+addon.OPEN_KEYS = {SHIFT = "Shift", CTRL = "Ctrl", ALT = "Alt", OFF = "off"}
+local KEY_WORDS = {
+    shift = "SHIFT", ctrl = "CTRL", control = "CTRL", alt = "ALT", off = "OFF", none = "OFF",
+}
+
 -- Default wheel, clockwise from the top. Tokens are DoEmote tokens.
 addon.DEFAULT_EMOTES = {
     {token = "WAVE", label = "Wave"},
@@ -61,8 +68,12 @@ end
 function addon.LoadDB(saved)
     local db = type(saved) == "table" and saved or {}
     db.emotes = ValidEmotes(db.emotes) or CopyEmotes(addon.DEFAULT_EMOTES)
-    -- Shift + right-click opens the wheel in place of the menu. On by default.
-    if type(db.shiftOpen) ~= "boolean" then db.shiftOpen = true end
+    -- Key + right-click opens the wheel in place of the menu. Shift by default;
+    -- 1.0.0 saved only an on/off switch, shiftOpen.
+    if not addon.OPEN_KEYS[db.openKey] then
+        db.openKey = db.shiftOpen == false and "OFF" or "SHIFT"
+    end
+    db.shiftOpen = nil
     return db
 end
 
@@ -130,7 +141,7 @@ function addon.EmoteTarget(target, api)
     return target.name or target.unit
 end
 
--- The unit a Shift + right-click landed on, or nil. focus is the frame under
+-- The unit a shortcut right-click landed on, or nil. focus is the frame under
 -- the cursor: the game world (WorldFrame) means the player under the cursor,
 -- and a unit frame (or a child of one) means its unit. Players only.
 function addon.ShiftClickUnit(focus, api)
@@ -166,9 +177,9 @@ end
 
 local HELP = {
     "Emote At: right-click a player or friend and choose Emote At,",
-    "or Shift + right-click to open the wheel straight away.",
+    "or hold a key (Shift by default) while you right-click to skip the menu.",
     "/ea - open the wheel for your target",
-    "/ea shift on|off - turn the Shift + right-click shortcut on or off",
+    "/ea key shift|ctrl|alt|off - choose the shortcut key, or turn it off",
     "/ea list - show the wheel's emotes",
     "/ea set <slot> <emote> [label] - change a slot, e.g. /ea set 3 kiss",
     "/ea add <emote> [label] - add a slot (up to " .. addon.MAX_SLOTS .. ")",
@@ -193,17 +204,19 @@ function addon.RunCommand(db, msg)
         end
         return lines
     end
-    if cmd == "shift" then
+    if cmd == "key" or cmd == "shift" then
         local value = (words[2] or ""):lower()
-        if value == "on" then
-            db.shiftOpen = true
-        elseif value == "off" then
-            db.shiftOpen = false
+        -- "/ea shift on|off" is the 1.0.0 form and still works.
+        local key = (cmd == "shift" and value == "on") and "SHIFT" or KEY_WORDS[value]
+        if key then
+            db.openKey = key
         elseif value ~= "" then
-            return {"Usage: /ea shift on|off"}
+            return {"Usage: /ea key shift|ctrl|alt|off"}
         end
-        return {"Emote At: Shift + right-click opens the wheel: "
-            .. (db.shiftOpen and "on" or "off") .. "."}
+        if db.openKey == "OFF" then
+            return {"Emote At: the right-click shortcut is off."}
+        end
+        return {("Emote At: %s + right-click opens the wheel."):format(addon.OPEN_KEYS[db.openKey])}
     end
     if cmd == "reset" then
         db.emotes = CopyEmotes(addon.DEFAULT_EMOTES)

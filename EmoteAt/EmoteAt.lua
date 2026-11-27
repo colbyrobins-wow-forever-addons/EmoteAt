@@ -45,10 +45,25 @@ local function CloseMenus()
     if manager and manager.CloseMenus then manager:CloseMenus() end
 end
 
--- Shift + right-click: swap the menu for the wheel. Waits a frame so the menu
--- finishes opening before it is closed.
-local function SwapMenuForWheel(target)
+-- Whether the chosen shortcut key (/ea key) is held.
+local function ShortcutKeyDown()
+    local key = db and db.openKey
+    if key == "SHIFT" then return IsShiftKeyDown() == true end
+    if key == "CTRL" then return IsControlKeyDown() == true end
+    if key == "ALT" then return IsAltKeyDown() == true end
+    return false
+end
+
+-- Key + right-click opens the wheel, after this click finishes so its release
+-- cannot close it, and after any menu has finished opening so it can be
+-- closed. One click opens at most one wheel, even when it both opens a menu
+-- and lands on a unit frame.
+local shortcutPending = false
+local function OpenFromShortcut(target)
+    if shortcutPending then return end
+    shortcutPending = true
     C_Timer.After(0, function()
+        shortcutPending = false
         pcall(CloseMenus)
         OpenFor(target)
     end)
@@ -60,7 +75,7 @@ local function OnUnitMenu(_, root, contextData)
     if not ok or not target then return end
     root:CreateDivider()
     root:CreateButton("Emote At", function() OpenFor(target) end)
-    if db.shiftOpen and IsShiftKeyDown() then SwapMenuForWheel(target) end
+    if ShortcutKeyDown() then OpenFromShortcut(target) end
 end
 
 local function HookMenus()
@@ -103,10 +118,11 @@ local function MouseFocus()
     return GetMouseFocus and GetMouseFocus() or nil
 end
 
--- Shift + right-click on a player in the world or on a unit frame. The game
+-- Key + right-click on a player in the world or on a unit frame. The game
 -- opens no menu for these with Shift held, so the menu hook never sees them.
+-- If Ctrl or Alt does open a menu, OpenFromShortcut closes it.
 local function OnGlobalMouseUp(button)
-    if button ~= "RightButton" or not db.shiftOpen or not IsShiftKeyDown() then return end
+    if button ~= "RightButton" or not ShortcutKeyDown() then return end
     local unit = addon.ShiftClickUnit(MouseFocus(), {
         WorldFrame = WorldFrame,
         UnitExists = UnitExists,
@@ -114,8 +130,7 @@ local function OnGlobalMouseUp(button)
     })
     if not unit then return end
     local target = addon.TargetFromMenu({unit = unit}, ClientApi())
-    -- Open after this click finishes, so its release cannot close the wheel.
-    if target then C_Timer.After(0, function() OpenFor(target) end) end
+    if target then OpenFromShortcut(target) end
 end
 
 local events = CreateFrame("Frame")
