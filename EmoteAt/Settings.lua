@@ -11,7 +11,8 @@ local panel, category
 local registered = false
 local keyButtons = {}
 local slotBoxes = {}
-local addButton, removeButton
+local addButton, removeButton, captureButton
+local capturing = false
 
 local function Print(line)
     DEFAULT_CHAT_FRAME:AddMessage("|cffd9a626Emote At|r: " .. line:gsub("^Emote At: ", ""))
@@ -21,6 +22,11 @@ function addon.RefreshSettings()
     local db = addon.db
     if not panel or not db then return end
     for key, button in pairs(keyButtons) do button:SetChecked(db.openKey == key) end
+    if capturing then
+        captureButton:SetText("Press a key...")
+    else
+        captureButton:SetText(db.customKey or "Choose key")
+    end
     for i, box in ipairs(slotBoxes) do
         local entry = db.emotes[i]
         box.number:SetShown(entry ~= nil)
@@ -56,16 +62,64 @@ local function Hint(parent, text, y)
     return hint
 end
 
-local function KeyButton(parent, key, x, y)
+-- Records the next key (or extra mouse button) pressed as the shortcut.
+-- The key is kept from the game while recording; Escape cancels.
+local function StopCapture()
+    if not capturing then return end
+    capturing = false
+    captureButton:EnableKeyboard(false)
+    addon.RefreshSettings()
+end
+
+local function StartCapture()
+    capturing = true
+    captureButton:EnableKeyboard(true)
+    captureButton:SetPropagateKeyboardInput(false)
+    addon.RefreshSettings()
+end
+
+local function Captured(key)
+    StopCapture()
+    if key ~= "ESCAPE" then Apply(addon.SetOpenKey, key) end
+end
+
+-- Mouse buttons as key names: "MiddleButton" -> "BUTTON3", "Button4" -> "BUTTON4".
+local function MouseKey(button)
+    if button == "MiddleButton" then return "BUTTON3" end
+    return button:upper()
+end
+
+local function KeyButton(parent, key, x, y, text)
     local button = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     button:SetPoint("TOPLEFT", x, y)
     local label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("LEFT", button, "RIGHT", 0, 1)
-    label:SetText(key == "OFF" and "Off" or addon.OPEN_KEYS[key])
+    label:SetText(text or addon.OPEN_KEYS[key])
     button:SetScript("OnClick", function()
+        if key == "CUSTOM" and not (addon.db and addon.db.customKey) then
+            StartCapture()   -- no key chosen yet: choose one first
+            return
+        end
         Apply(function(db) db.openKey = key end)
     end)
     keyButtons[key] = button
+end
+
+local function CaptureButton(parent, x, y)
+    captureButton = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    captureButton:SetSize(120, 22)
+    captureButton:SetPoint("TOPLEFT", x, y)
+    captureButton:RegisterForClicks("AnyUp")
+    captureButton:SetScript("OnClick", function(_, mouseButton)
+        if not capturing then
+            StartCapture()
+        elseif mouseButton == "RightButton" then
+            StopCapture()
+        elseif mouseButton ~= "LeftButton" then
+            Captured(MouseKey(mouseButton))
+        end
+    end)
+    captureButton:SetScript("OnKeyDown", function(_, key) Captured(key) end)
 end
 
 local function SlotBox(parent, slot, x, y)
@@ -104,7 +158,7 @@ local function CreatePanel(standalone)
     panel = CreateFrame("Frame", "EmoteAtSettings", UIParent,
         standalone and "BasicFrameTemplateWithInset" or nil)
     panel.name = "Emote At"
-    panel:SetSize(380, 460)
+    panel:SetSize(380, 520)
     local top = -16
     if standalone then
         top = -30
@@ -128,12 +182,18 @@ local function CreatePanel(standalone)
 
     Heading(panel, "Shortcut key", top - 30)
     Hint(panel, "Hold this key while you right-click to skip the menu.", top - 48)
-    for i, key in ipairs(KEY_ORDER) do KeyButton(panel, key, 12 + (i - 1) * 84, top - 64) end
+    for i, key in ipairs(KEY_ORDER) do
+        KeyButton(panel, key, 12 + (i - 1) * 84, top - 64, key == "OFF" and "Off" or nil)
+    end
+    KeyButton(panel, "CUSTOM", 12, top - 94, "Other key:")
+    CaptureButton(panel, 120, top - 98)
+    Hint(panel, "Click the button, then press any key or an extra mouse button. "
+        .. "Pick one you don't use for moving: it still does its usual job.", top - 126)
 
-    Heading(panel, "Wheel emotes", top - 106)
+    Heading(panel, "Wheel emotes", top - 166)
     Hint(panel, "Type an emote name such as wave, hug, or roar, then press Enter. "
-        .. "Slot 1 is at the top of the wheel; the rest go clockwise.", top - 124)
-    local gridTop = top - 160
+        .. "Slot 1 is at the top of the wheel; the rest go clockwise.", top - 184)
+    local gridTop = top - 220
     for slot = 1, addon.MAX_SLOTS do
         local column = slot > ROWS and 1 or 0
         local row = (slot - 1) % ROWS
@@ -147,6 +207,7 @@ local function CreatePanel(standalone)
     Button(panel, "Reset emotes", 240, buttonsY, function() Apply(addon.ResetEmotes) end)
 
     panel:SetScript("OnShow", addon.RefreshSettings)
+    panel:SetScript("OnHide", StopCapture)
     panel.OnRefresh = addon.RefreshSettings
     panel.refresh = addon.RefreshSettings
     panel:Hide()

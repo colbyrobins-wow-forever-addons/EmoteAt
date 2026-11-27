@@ -70,6 +70,8 @@ local shiftDown, ctrlDown, altDown = false, false, false
 IsShiftKeyDown = function() return shiftDown end
 IsControlKeyDown = function() return ctrlDown end
 IsAltKeyDown = function() return altDown end
+local keysDown = {}
+IsKeyDown = function(key) return keysDown[key] == true end
 local timers = {}
 C_Timer = {After = function(_, fn) timers[#timers + 1] = fn end}
 local function RunTimers()
@@ -297,7 +299,35 @@ events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
 RunTimers()
 assert(addon.IsWheelShown(), "Ctrl + right-click on a frame opens the wheel")
 addon.HideWheel()
+-- Any other key, through both paths.
+SlashCmdList.EMOTEAT("key g")
 shiftDown, ctrlDown = true, false
+events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
+hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
+RunTimers()
+assert(not addon.IsWheelShown(), "Shift does nothing once the key is G")
+shiftDown = false
+keysDown.G = true
+events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
+RunTimers()
+assert(addon.IsWheelShown() and rawget(wheel, "target").name == "Bob", "G + right-click on a frame")
+addon.HideWheel()
+hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
+RunTimers()
+assert(addon.IsWheelShown() and rawget(wheel, "target").name == "Pal", "G + right-click on a menu")
+addon.HideWheel()
+local RealIsKeyDown = IsKeyDown
+IsKeyDown = function() error("no such key") end
+hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
+RunTimers()
+assert(not addon.IsWheelShown(), "An IsKeyDown error counts as not held")
+IsKeyDown = nil
+hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
+RunTimers()
+assert(not addon.IsWheelShown(), "A client without IsKeyDown never opens on a custom key")
+IsKeyDown = RealIsKeyDown
+keysDown.G = nil
+shiftDown = true
 SlashCmdList.EMOTEAT("key shift")
 units.mouseover = "npc"
 UnitIsPlayer = function() error("restricted") end
@@ -325,7 +355,9 @@ for _, f in ipairs(frames) do
     if f.kind == "EditBox" then boxes[#boxes + 1] = f end
     if f.kind == "Button" and rawget(f, "text_") then buttons[f.text_] = f end
 end
-assert(#checks == 4 and #boxes == addon.MAX_SLOTS, "Four key choices and a box per slot")
+assert(#checks == 5 and #boxes == addon.MAX_SLOTS, "Five key choices and a box per slot")
+local capture = buttons.G
+assert(capture, "The record button shows the remembered key")
 SlashCmdList.EMOTEAT("reset")
 panel.scripts.OnShow(panel)
 assert(checks[1].checked == true and checks[2].checked == false, "Shift is shown as chosen")
@@ -340,6 +372,44 @@ checks[4].scripts.OnClick(checks[4])
 assert(EmoteAtDB.openKey == "OFF")
 checks[1].scripts.OnClick(checks[1])
 assert(EmoteAtDB.openKey == "SHIFT")
+
+-- Other key: choose the remembered key, or record a new one.
+checks[5].scripts.OnClick(checks[5])
+assert(EmoteAtDB.openKey == "CUSTOM" and checks[5].checked and capture.text_ == "G")
+capture.EnableKeyboard = function(self, on) self.keyboard = on end
+capture.scripts.OnClick(capture, "LeftButton")
+assert(capture.text_ == "Press a key..." and capture.keyboard == true, "Recording takes the keyboard")
+capture.scripts.OnClick(capture, "LeftButton")
+assert(capture.text_ == "Press a key...", "A left-click keeps waiting for a key")
+capture.scripts.OnKeyDown(capture, "H")
+assert(EmoteAtDB.customKey == "H" and EmoteAtDB.openKey == "CUSTOM" and capture.text_ == "H"
+    and capture.keyboard == false, "The pressed key becomes the shortcut")
+capture.scripts.OnClick(capture, "LeftButton")
+capture.scripts.OnKeyDown(capture, "ESCAPE")
+assert(EmoteAtDB.customKey == "H" and capture.text_ == "H", "Escape cancels recording")
+capture.scripts.OnClick(capture, "LeftButton")
+capture.scripts.OnClick(capture, "RightButton")
+assert(EmoteAtDB.customKey == "H" and capture.keyboard == false, "Right-click cancels recording")
+capture.scripts.OnClick(capture, "LeftButton")
+capture.scripts.OnClick(capture, "Button4")
+assert(EmoteAtDB.customKey == "BUTTON4", "An extra mouse button can be the shortcut")
+capture.scripts.OnClick(capture, "LeftButton")
+capture.scripts.OnClick(capture, "MiddleButton")
+assert(EmoteAtDB.customKey == "BUTTON3", "The middle button is BUTTON3")
+capture.scripts.OnClick(capture, "LeftButton")
+capture.scripts.OnKeyDown(capture, "LCTRL")
+assert(EmoteAtDB.openKey == "CTRL" and checks[2].checked, "Pressing Ctrl picks Ctrl")
+capture.scripts.OnClick(capture, "LeftButton")
+panel:Show()
+panel:Hide()
+assert(capture.keyboard == false and capture.text_ == "BUTTON3", "Closing the window stops recording")
+-- Other key with no key chosen yet starts recording.
+EmoteAtDB.customKey = nil
+checks[5].scripts.OnClick(checks[5])
+assert(capture.text_ == "Press a key..." and EmoteAtDB.openKey == "CTRL")
+capture.scripts.OnKeyDown(capture, "J")
+assert(EmoteAtDB.openKey == "CUSTOM" and EmoteAtDB.customKey == "J")
+checks[1].scripts.OnClick(checks[1])
 
 -- Typing an emote and leaving the box saves it; bad text is put back.
 boxes[2]:SetText("Roar")

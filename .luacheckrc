@@ -29,6 +29,7 @@ read_globals = {
     "InterfaceOptionsFrame_OpenToCategory",
     "IsAltKeyDown",
     "IsControlKeyDown",
+    "IsKeyDown",
     "IsShiftKeyDown",
     "issecretvalue",
     "Menu",

@@ -85,3 +85,24 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
   layout fits (boxes, slot numbers, buttons, hint wrapping); typing in a box
   and pressing Enter or clicking away saves, Escape reverts; key choice and
   slot changes take effect on the next wheel and survive `/reload`.
+
+## 2026-11-27: any key as the shortcut (unreleased)
+
+- `openKey = "CUSTOM"` with `customKey` (an `IsKeyDown` name: single
+  characters, F1-F24, NUMPAD0-9 and named numpad keys, SPACE, TAB, arrows and
+  similar, BUTTON3-BUTTON31). Escape and mouse buttons 1-2 are refused.
+  `/ea key <key>` sets it; Shift/Ctrl/Alt names (including LSHIFT etc.) pick
+  the modifier choices. `IsKeyDown` exists on this client (the installed
+  WhatsTraining addon uses it); calls are pcall-guarded and a client without
+  it never opens on a custom key.
+- Settings window: an **Other key** choice and a record button. Clicking the
+  button takes the keyboard (input not passed to the game) until a key or an
+  extra mouse button is pressed; Escape or right-click cancels; closing the
+  window stops recording.
+- Known trade-off: a non-modifier key still performs its own binding while
+  held. The hint says to pick one not used for moving.
+- Local checks pass.
+- In game, to test: record a key in the window (letter, F-key, mouse button
+  4/5) and confirm the key isn't sent to the game while recording; hold it
+  and right-click a world player, the target frame, the friends list, and a
+  chat name; confirm Shift no longer opens the wheel; `/reload` keeps it.

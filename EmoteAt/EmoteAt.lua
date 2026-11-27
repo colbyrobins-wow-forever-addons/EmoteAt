@@ -51,6 +51,10 @@ local function ShortcutKeyDown()
     if key == "SHIFT" then return IsShiftKeyDown() == true end
     if key == "CTRL" then return IsControlKeyDown() == true end
     if key == "ALT" then return IsAltKeyDown() == true end
+    if key == "CUSTOM" and IsKeyDown and db.customKey then
+        local ok, down = pcall(IsKeyDown, db.customKey)
+        return ok and down == true
+    end
     return false
 end
 

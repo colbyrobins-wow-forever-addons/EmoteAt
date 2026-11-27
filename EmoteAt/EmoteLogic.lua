@@ -6,11 +6,60 @@ addon.MIN_SLOTS = 4
 addon.MAX_SLOTS = 16
 
 -- Keys that can be held with right-click to open the wheel straight away,
--- with the name shown in messages. "OFF" turns the shortcut off.
-addon.OPEN_KEYS = {SHIFT = "Shift", CTRL = "Ctrl", ALT = "Alt", OFF = "off"}
+-- with the name shown in messages. "OFF" turns the shortcut off, and
+-- "CUSTOM" uses db.customKey, any other key (checked with IsKeyDown).
+addon.OPEN_KEYS = {SHIFT = "Shift", CTRL = "Ctrl", ALT = "Alt", OFF = "off", CUSTOM = "custom"}
 local KEY_WORDS = {
-    shift = "SHIFT", ctrl = "CTRL", control = "CTRL", alt = "ALT", off = "OFF", none = "OFF",
+    SHIFT = "SHIFT", LSHIFT = "SHIFT", RSHIFT = "SHIFT",
+    CTRL = "CTRL", LCTRL = "CTRL", RCTRL = "CTRL", CONTROL = "CTRL",
+    ALT = "ALT", LALT = "ALT", RALT = "ALT",
+    OFF = "OFF", NONE = "OFF",
 }
+-- Named keys as the game calls them. Escape is left out (it closes things),
+-- and so are mouse buttons 1 and 2 (the click itself).
+local NAMED_KEYS = {}
+for _, name in ipairs({
+    "SPACE", "TAB", "CAPSLOCK", "BACKSPACE", "ENTER", "INSERT", "DELETE", "HOME", "END",
+    "PAGEUP", "PAGEDOWN", "UP", "DOWN", "LEFT", "RIGHT", "NUMLOCK", "PRINTSCREEN",
+    "SCROLLLOCK", "PAUSE", "NUMPADPLUS", "NUMPADMINUS", "NUMPADMULTIPLY",
+    "NUMPADDIVIDE", "NUMPADDECIMAL",
+}) do NAMED_KEYS[name] = true end
+
+-- A key name as IsKeyDown takes it ("G", "F5", "NUMPAD3", "BUTTON4", "`"),
+-- or nil when it is not a key that can be the shortcut.
+function addon.NormalizeKeyName(text)
+    if type(text) ~= "string" then return nil end
+    local key = text:match("^%s*(.-)%s*$"):upper()
+    if key:match("^[%u%d]$") or key:match("^%p$") or NAMED_KEYS[key] then return key end
+    local f = tonumber(key:match("^F(%d%d?)$"))
+    if f and f >= 1 and f <= 24 then return key end
+    if key:match("^NUMPAD%d$") then return key end
+    local button = tonumber(key:match("^BUTTON(%d%d?)$"))
+    if button and button >= 3 and button <= 31 then return key end
+    return nil
+end
+
+-- Sets the shortcut from a word or key name: shift, ctrl, alt, off, or any
+-- other key. Returns true, or false and a message.
+function addon.SetOpenKey(db, text)
+    local word = type(text) == "string" and text:match("^%s*(.-)%s*$"):upper() or ""
+    if KEY_WORDS[word] then
+        db.openKey = KEY_WORDS[word]
+        return true
+    end
+    local key = addon.NormalizeKeyName(text)
+    if not key then
+        return false, "Emote At: that key can't be the shortcut. Try shift, ctrl, alt, or a key such as g."
+    end
+    db.openKey, db.customKey = "CUSTOM", key
+    return true
+end
+
+-- How the current shortcut key is named in messages and the window.
+function addon.OpenKeyName(db)
+    if db.openKey == "CUSTOM" then return db.customKey end
+    return addon.OPEN_KEYS[db.openKey]
+end
 
 -- Default wheel, clockwise from the top. Tokens are DoEmote tokens.
 addon.DEFAULT_EMOTES = {
@@ -70,7 +119,8 @@ function addon.LoadDB(saved)
     db.emotes = ValidEmotes(db.emotes) or CopyEmotes(addon.DEFAULT_EMOTES)
     -- Key + right-click opens the wheel in place of the menu. Shift by default;
     -- 1.0.0 saved only an on/off switch, shiftOpen.
-    if not addon.OPEN_KEYS[db.openKey] then
+    db.customKey = addon.NormalizeKeyName(db.customKey)
+    if not addon.OPEN_KEYS[db.openKey] or (db.openKey == "CUSTOM" and not db.customKey) then
         db.openKey = db.shiftOpen == false and "OFF" or "SHIFT"
     end
     db.shiftOpen = nil
@@ -229,7 +279,7 @@ local HELP = {
     "or hold a key (Shift by default) while you right-click to skip the menu.",
     "/ea - open the wheel for your target",
     "/ea config - open the settings window",
-    "/ea key shift|ctrl|alt|off - choose the shortcut key, or turn it off",
+    "/ea key shift|ctrl|alt|off|<key> - choose the shortcut key, e.g. /ea key g",
     "/ea list - show the wheel's emotes",
     "/ea set <slot> <emote> [label] - change a slot, e.g. /ea set 3 kiss",
     "/ea add <emote> [label] - add a slot (up to " .. addon.MAX_SLOTS .. ")",
@@ -260,17 +310,20 @@ function addon.RunCommand(db, msg)
     end
     if cmd == "key" or cmd == "shift" then
         local value = (words[2] or ""):lower()
-        -- "/ea shift on|off" is the 1.0.0 form and still works.
-        local key = (cmd == "shift" and value == "on") and "SHIFT" or KEY_WORDS[value]
-        if key then
-            db.openKey = key
-        elseif value ~= "" then
-            return {"Usage: /ea key shift|ctrl|alt|off"}
+        if cmd == "shift" then
+            -- "/ea shift on|off" is the 1.0.0 form and still works.
+            if value == "on" or value == "off" then
+                db.openKey = value == "on" and "SHIFT" or "OFF"
+            elseif value ~= "" then
+                return {"Usage: /ea key shift|ctrl|alt|off|<key>"}
+            end
+        elseif value ~= "" and not addon.SetOpenKey(db, value) then
+            return {"Usage: /ea key shift|ctrl|alt|off|<key>, e.g. /ea key g"}
         end
         if db.openKey == "OFF" then
             return {"Emote At: the right-click shortcut is off."}
         end
-        return {("Emote At: %s + right-click opens the wheel."):format(addon.OPEN_KEYS[db.openKey])}
+        return {("Emote At: %s + right-click opens the wheel."):format(addon.OpenKeyName(db))}
     end
     if cmd == "reset" then
         addon.ResetEmotes(db)

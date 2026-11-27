@@ -9,6 +9,9 @@
   with Ctrl or Alt + right-click instead of Shift; `/ea key off` turns the
   shortcut off. `/ea shift on|off` still works, and a shortcut turned off in
   1.0.0 stays off.
+- **Any key as the shortcut.** `/ea key g` (or **Other key** in the settings
+  window, which records the next key you press) uses any key or extra mouse
+  button instead.
 
 ## 1.0.0 - 2026-11-26
 

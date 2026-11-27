@@ -189,6 +189,37 @@ lines = addon.RunCommand(db, "key meta")
 assert(lines[1]:find("^Usage") and db.openKey == "OFF", "Unknown keys change nothing")
 addon.RunCommand(db, "key shift")
 assert(db.openKey == "SHIFT")
+-- Any other key.
+for text, want in pairs({g = "G", [" 5 "] = "5", f12 = "F12", numpad3 = "NUMPAD3",
+        button4 = "BUTTON4", ["`"] = "`", space = "SPACE", Tab = "TAB"}) do
+    assert(addon.NormalizeKeyName(text) == want, "Key name " .. text)
+end
+for _, text in ipairs({"", "maybe", "escape", "button1", "button2", "f25", "ab", "on", "g h"}) do
+    assert(addon.NormalizeKeyName(text) == nil, "Not a usable key: " .. text)
+end
+assert(addon.NormalizeKeyName(nil) == nil)
+lines = addon.RunCommand(db, "key g")
+assert(db.openKey == "CUSTOM" and db.customKey == "G"
+    and lines[1] == "Emote At: G + right-click opens the wheel.")
+addon.RunCommand(db, "key shift")
+assert(db.openKey == "SHIFT" and db.customKey == "G", "The chosen key is remembered")
+lines = addon.RunCommand(db, "key maybe")
+assert(lines[1]:find("^Usage") and db.openKey == "SHIFT")
+changed, message = addon.SetOpenKey(db, "LSHIFT")
+assert(changed and db.openKey == "SHIFT", "Pressing a Shift key picks Shift")
+assert(addon.SetOpenKey(db, "RCTRL") and db.openKey == "CTRL")
+assert(addon.SetOpenKey(db, "LALT") and db.openKey == "ALT")
+changed, message = addon.SetOpenKey(db, "ESCAPE")
+assert(not changed and message:find("can't") and db.openKey == "ALT")
+assert(addon.SetOpenKey(db, "BUTTON4") and db.openKey == "CUSTOM" and addon.OpenKeyName(db) == "BUTTON4")
+local saved = addon.LoadDB({openKey = "CUSTOM", customKey = "h"})
+assert(saved.openKey == "CUSTOM" and saved.customKey == "H", "A saved key is kept")
+saved = addon.LoadDB({openKey = "CUSTOM", customKey = "nonsense"})
+assert(saved.openKey == "SHIFT" and saved.customKey == nil, "A damaged key falls back to Shift")
+saved = addon.LoadDB({openKey = "CUSTOM"})
+assert(saved.openKey == "SHIFT", "Custom with no key falls back to Shift")
+addon.RunCommand(db, "key shift")
+
 -- The 1.0.0 commands still work.
 addon.RunCommand(db, "shift off")
 assert(db.openKey == "OFF")
