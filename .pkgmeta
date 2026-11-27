@@ -13,6 +13,7 @@ manual-changelog:
 # Everything outside the addon folder stays out of the ZIP.
 ignore:
   - AGENTS.md
+  - assets
   - DEVELOPMENT.md
   - docs
   - LICENSE
