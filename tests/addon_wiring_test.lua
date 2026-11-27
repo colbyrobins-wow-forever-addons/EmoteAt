@@ -52,10 +52,6 @@ GetCursorPosition = function() return 1000, 800 end
 local chat = {}
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, msg) chat[#chat + 1] = msg end}
 local units = {player = "Me", target = "Bob"}
-UnitClass = function(unit) if unit == "target" then return "Mage", "MAGE" end end
-C_ClassColor = {GetClassColor = function(class)
-    if class == "MAGE" then return {r = 0.25, g = 0.78, b = 0.92} end
-end}
 local sounds = {}
 SOUNDKIT = {IG_MAINMENU_OPEN = 1, IG_MAINMENU_CLOSE = 2, IG_MAINMENU_OPTION_CHECKBOX_ON = 3}
 PlaySound = function(kit) sounds[#sounds + 1] = kit end
@@ -118,8 +114,8 @@ root.buttons[1].fn()
 assert(addon.IsWheelShown(), "Choosing the entry opens the wheel")
 local wheel
 for _, f in ipairs(frames) do if f.name == "EmoteWheelFrame" then wheel = f end end
-assert(wheel and wheel.caption.text_ == "Emote at" and wheel.label.text_ == "Pal")
-assert(wheel.label.color[1] == 1, "A friend with no unit shows in white")
+assert(wheel and rawget(wheel, "target").name == "Pal")
+assert(rawget(wheel, "caption") == nil and rawget(wheel, "label") == nil, "No center text")
 assert(wheel.openAnimation.played == 1, "Opening plays the open animation")
 assert(sounds[#sounds] == 1, "Opening plays the open sound")
 assert(UISpecialFrames[1] == "EmoteWheelFrame", "Escape closes the wheel")
@@ -136,13 +132,13 @@ assert(#slotButtons == 12)
 local hug = slotButtons[3]
 local restSize = hug.trim.w
 hug.scripts.OnEnter(hug)
-assert(wheel.caption.text_ == "/hug" and wheel.label.text_ == "Hug")
+assert(wheel.hovered == hug)
 wheel.scripts.OnUpdate(wheel, 0.05)
 assert(hug.grow > 0 and hug.grow < 1 and hug.trim.w > restSize, "Hover eases the button larger")
 wheel.scripts.OnUpdate(wheel, 1)
 assert(hug.grow == 1)
 hug.scripts.OnLeave(hug)
-assert(wheel.label.text_ == "Pal", "Leaving restores the name")
+assert(rawget(wheel, "hovered") == nil, "Leaving clears the hover")
 wheel.scripts.OnUpdate(wheel, 1)
 assert(hug.grow == 0 and hug.trim.w == restSize)
 slotButtons[3].scripts.OnClick(slotButtons[3], "LeftButton")
@@ -160,9 +156,6 @@ hooks.MENU_UNIT_TARGET(nil, root, {unit = "target"})
 root.buttons[1].fn()
 slotButtons[1].scripts.OnClick(slotButtons[1], "LeftButton")
 assert(emotes[2][1] == "WAVE" and emotes[2][2] == "target")
-root.buttons[1].fn()
-assert(wheel.label.text_ == "Bob" and wheel.label.color[1] == 0.25, "Target name is class colored")
-addon.HideWheel()
 
 -- /ew opens for the current target; /ew list prints and does not open.
 SlashCmdList.EMOTEWHEEL("")
@@ -172,7 +165,6 @@ assert(not addon.IsWheelShown() and chat[#chat]:find("Bye"))
 units.target = nil
 SlashCmdList.EMOTEWHEEL("")
 assert(addon.IsWheelShown() and rawget(wheel, "target") == nil, "No target emotes at no one")
-assert(wheel.label.text_ == "Emote" and wheel.caption.text_ == "Emote Wheel")
 
 -- A wheel with fewer slots hides the extra buttons.
 addon.HideWheel()

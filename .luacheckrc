@@ -16,7 +16,6 @@ globals = {
 
 -- WoW API. Add new names here so typos still fail the lint.
 read_globals = {
-    "C_ClassColor",
     "C_Timer",
     "CreateColor",
     "CreateFrame",
@@ -29,11 +28,9 @@ read_globals = {
     "issecretvalue",
     "Menu",
     "PlaySound",
-    "RAID_CLASS_COLORS",
     "SOUNDKIT",
     "UIParent",
     "UISpecialFrames",
-    "UnitClass",
     "UnitExists",
     "UnitIsPlayer",
     "UnitIsUnit",

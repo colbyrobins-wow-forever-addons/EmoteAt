@@ -76,15 +76,6 @@ assert(addon.EmoteTarget({name = "Bob", unit = "target"}, api) == "Bob",
 assert(addon.EmoteTarget({name = "Friend"}, api) == "Friend")
 assert(addon.EmoteTarget({unit = "raid3"}, api) == "raid3")
 assert(addon.EmoteTarget(nil, api) == nil, "No target emotes at no one")
-local caption, title = addon.CenterText({name = "Pal-Faraway"}, nil)
-assert(caption == "Emote at" and title == "Pal", "Center shows the short name")
-caption, title = addon.CenterText({name = "Pal"}, {token = "WAVE", label = "Wave"})
-assert(caption == "/wave" and title == "Wave", "Hovered emote replaces the name")
-caption, title = addon.CenterText(nil, nil)
-assert(caption == "Emote Wheel" and title == "Emote")
-caption, title = addon.CenterText({unit = "raid3"}, nil)
-assert(title == "raid3")
-
 -- Hover easing
 assert(addon.Approach(0, 1, 0.05, 8) == 0.4)
 assert(addon.Approach(0.9, 1, 0.05, 8) == 1, "Easing stops at the goal")

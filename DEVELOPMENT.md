@@ -36,6 +36,15 @@ The TOC shows 0.1.0 as a placeholder; no version has been released. Before the
 first CurseForge publish, add `## X-Curse-Project-ID` to the TOC and the
 `CF_API_TOKEN` repository secret, and create the `release/` upload kit.
 
+## 2026-11-26: No center text
+
+- At the user's request, removed the center caption and name. The wheel is
+  now only the emote buttons and the hover pointer. Class-color lookup, which
+  only fed the center name, was removed with it.
+- Local: luacheck clean; both Lua suites pass via `scripts/check.ps1`.
+- In game: pending.
+- No version change.
+
 ## 2026-11-26: No center disc, smaller buttons
 
 - At the user's request, removed the center disc; the "Emote at" caption and

@@ -1,13 +1,12 @@
 -- The emote wheel: a ring of round gold-trimmed buttons around the cursor,
--- with a center display, a pointer to the hovered emote, and an open
--- animation. Everything is drawn from masked solid textures, so it needs no
+-- with a pointer to the hovered emote and an open animation. Everything is drawn from masked solid textures, so it needs no
 -- art files and no atlases that this client might lack.
 local _, addon = ...
 
 local RADIUS = 108          -- ring radius, to the button centers
 local SLOT = 52             -- button diameter at rest
 local SLOT_GROW = 6         -- extra diameter when hovered
-local CENTER = 96           -- center text area, and the pointer's start gap
+local POINTER_GAP = 24      -- the pointer starts this far from the middle
 local OUTER = RADIUS + SLOT / 2 + 16
 local RING = 3              -- gold trim width
 local GROW_SPEED = 8        -- hover animation, full grow per 1/8 second
@@ -81,14 +80,6 @@ local function Play(kit)
     if PlaySound and SOUNDKIT and SOUNDKIT[kit] then pcall(PlaySound, SOUNDKIT[kit]) end
 end
 
-local function SetCenter(entry)
-    local caption, title = addon.CenterText(wheel.target, entry)
-    wheel.caption:SetText(caption)
-    wheel.label:SetText(title)
-    local c = entry and GOLD_HI or wheel.nameColor
-    wheel.label:SetTextColor(c[1], c[2], c[3])
-end
-
 -- Sizes a button for its hover amount (0 at rest, 1 fully hovered).
 local function Layout(button)
     local t = button.grow
@@ -110,7 +101,7 @@ local function PointAt(button)
     local x, y = button.x, button.y
     local length = math.sqrt(x * x + y * y)
     local ux, uy = x / length, y / length
-    local from, to = CENTER / 2 + 4, length - (SLOT + SLOT_GROW) / 2 - 4
+    local from, to = POINTER_GAP, length - (SLOT + SLOT_GROW) / 2 - 4
     pointer:SetStartPoint("CENTER", wheel, ux * from, uy * from)
     pointer:SetEndPoint("CENTER", wheel, ux * to, uy * to)
     pointer:Show()
@@ -120,14 +111,12 @@ local function OnButtonEnter(button)
     wheel.hovered = button
     button.text:SetTextColor(GOLD_HI[1], GOLD_HI[2], GOLD_HI[3])
     Paint(button.fill, HOVER_HI, HOVER_LO)
-    SetCenter(button.entry)
     PointAt(button)
 end
 
 local function OnButtonLeave(button)
     if wheel.hovered == button then
         wheel.hovered = nil
-        SetCenter(nil)
         PointAt(nil)
     end
     button.text:SetTextColor(1, 1, 1)
@@ -238,18 +227,6 @@ local function Build()
         end
     end
 
-    -- Center display: text only, no disc behind it.
-    wheel.center = CreateFrame("Frame", nil, wheel)
-    wheel.center:SetSize(CENTER, CENTER)
-    wheel.center:SetPoint("CENTER")
-    wheel.caption = wheel.center:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    wheel.caption:SetPoint("BOTTOM", wheel.center, "CENTER", 0, 4)
-    wheel.caption:SetTextColor(0.75, 0.68, 0.55)
-    wheel.label = wheel.center:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    wheel.label:SetPoint("TOP", wheel.center, "CENTER", 0, -2)
-    wheel.label:SetWidth(CENTER - 12)
-    wheel.label:SetShadowOffset(1, -1)
-
     wheel.openAnimation = BuildOpenAnimation()
 end
 
@@ -262,14 +239,11 @@ function addon.IsWheelShown()
 end
 
 -- Opens the wheel around the cursor for target ({name =, unit =} or nil).
--- nameColor is the target's class color as {r, g, b}, or nil for white.
-function addon.ShowWheel(emotes, target, nameColor)
+function addon.ShowWheel(emotes, target)
     if not wheel then Build() end
     wheel.target = target
-    wheel.nameColor = nameColor or {1, 1, 1}
     wheel.hovered = nil
     PointAt(nil)
-    SetCenter(nil)
 
     local count = #emotes
     for i, entry in ipairs(emotes) do
