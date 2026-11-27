@@ -32,9 +32,9 @@ tests in `tests/`, and the TOC file check.
 
 Follow the release gate in `../WOW-ADDON-PRACTICES.md`. Assign a version, tag,
 or build an archive only after in-game acceptance and a release request.
-The TOC shows 0.1.0 as a placeholder; no version has been released. Before the
-first CurseForge publish, add `## X-Curse-Project-ID` to the TOC and the
-`CF_API_TOKEN` repository secret, and create the `release/` upload kit.
+The TOC shows 0.1.0 as a placeholder; no version has been released. The CurseForge
+project ID (1834297) is in the TOC. Before the first publish, add the
+`CF_API_TOKEN` repository secret and finish the `release/` upload kit.
 
 ## 2026-11-26: No center text
 
