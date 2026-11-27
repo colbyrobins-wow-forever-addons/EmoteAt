@@ -106,3 +106,22 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
   4/5) and confirm the key isn't sent to the game while recording; hold it
   and right-click a world player, the target frame, the friends list, and a
   chat name; confirm Shift no longer opens the wheel; `/reload` keeps it.
+
+## 2026-11-27: Other key must be selected; bound keys refused (unreleased)
+
+- The record button is enabled only while **Other key** is the chosen
+  shortcut. Selecting Other key no longer starts recording by itself; with
+  no key set yet the button reads "Set key" and the shortcut does nothing
+  until one is set (`openKey = "CUSTOM"`, `customKey = nil` is now kept).
+  Choosing another option stops recording. Shift/Ctrl/Alt presses are
+  ignored while recording.
+- A key with a binding is refused, in the window (red note under the button,
+  plus chat) and by `/ea key <key>`. Uses `GetBindingAction(key, true)` so
+  addon override bindings count, and shows the `BINDING_NAME_*` text when
+  there is one. Without `GetBindingAction` no check is made. Bindings made
+  after the key is chosen are not re-checked.
+- Local checks pass.
+- In game, to test: the button is greyed out until Other key is selected;
+  pressing W (or 1) is refused with "already bound to ..."; an unbound key or
+  mouse button 4/5 is accepted; `GetBindingAction` works on this client (if
+  bound keys are accepted, it doesn't).

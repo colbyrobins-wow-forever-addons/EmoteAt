@@ -40,8 +40,11 @@ function addon.NormalizeKeyName(text)
 end
 
 -- Sets the shortcut from a word or key name: shift, ctrl, alt, off, or any
--- other key. Returns true, or false and a message.
-function addon.SetOpenKey(db, text)
+-- other key. bindingOf(key), when given, names what the key is already bound
+-- to (or returns nil), and a bound key is refused so the shortcut never
+-- fights a binding. Returns true, or false, a message, and why: "invalid"
+-- or "bound".
+function addon.SetOpenKey(db, text, bindingOf)
     local word = type(text) == "string" and text:match("^%s*(.-)%s*$"):upper() or ""
     if KEY_WORDS[word] then
         db.openKey = KEY_WORDS[word]
@@ -49,13 +52,20 @@ function addon.SetOpenKey(db, text)
     end
     local key = addon.NormalizeKeyName(text)
     if not key then
-        return false, "Emote At: that key can't be the shortcut. Try shift, ctrl, alt, or a key such as g."
+        return false, "Emote At: that key can't be the shortcut. Try shift, ctrl, alt, or a key such as g.",
+            "invalid"
+    end
+    local bound = bindingOf and bindingOf(key)
+    if bound then
+        return false, ("Emote At: %s is already bound to %s. Choose a key with nothing bound to it, "
+            .. "or clear that binding in Key Bindings first."):format(key, bound), "bound"
     end
     db.openKey, db.customKey = "CUSTOM", key
     return true
 end
 
--- How the current shortcut key is named in messages and the window.
+-- How the current shortcut key is named in messages, or nil when Other key
+-- is chosen but no key is set yet.
 function addon.OpenKeyName(db)
     if db.openKey == "CUSTOM" then return db.customKey end
     return addon.OPEN_KEYS[db.openKey]
@@ -119,8 +129,9 @@ function addon.LoadDB(saved)
     db.emotes = ValidEmotes(db.emotes) or CopyEmotes(addon.DEFAULT_EMOTES)
     -- Key + right-click opens the wheel in place of the menu. Shift by default;
     -- 1.0.0 saved only an on/off switch, shiftOpen.
+    -- "CUSTOM" with no key is kept: Other key is chosen, waiting for a key.
     db.customKey = addon.NormalizeKeyName(db.customKey)
-    if not addon.OPEN_KEYS[db.openKey] or (db.openKey == "CUSTOM" and not db.customKey) then
+    if not addon.OPEN_KEYS[db.openKey] then
         db.openKey = db.shiftOpen == false and "OFF" or "SHIFT"
     end
     db.shiftOpen = nil
@@ -291,8 +302,8 @@ local SETTINGS_WORDS = {config = true, options = true, settings = true}
 
 -- Runs a settings command. Returns the lines to print, and "wheel" (no
 -- arguments) or "settings" when the caller should open the wheel or the
--- settings window.
-function addon.RunCommand(db, msg)
+-- settings window. api.BindingOf, when given, refuses keys already bound.
+function addon.RunCommand(db, msg, api)
     local words = {}
     for word in tostring(msg or ""):gmatch("%S+") do words[#words + 1] = word end
     local cmd = (words[1] or ""):lower()
@@ -317,11 +328,16 @@ function addon.RunCommand(db, msg)
             elseif value ~= "" then
                 return {"Usage: /ea key shift|ctrl|alt|off|<key>"}
             end
-        elseif value ~= "" and not addon.SetOpenKey(db, value) then
-            return {"Usage: /ea key shift|ctrl|alt|off|<key>, e.g. /ea key g"}
+        elseif value ~= "" then
+            local ok, message, why = addon.SetOpenKey(db, value, api and api.BindingOf)
+            if why == "bound" then return {message} end
+            if not ok then return {"Usage: /ea key shift|ctrl|alt|off|<key>, e.g. /ea key g"} end
         end
         if db.openKey == "OFF" then
             return {"Emote At: the right-click shortcut is off."}
+        end
+        if not addon.OpenKeyName(db) then
+            return {"Emote At: no shortcut key is set yet. Choose one with /ea key <key> or /ea config."}
         end
         return {("Emote At: %s + right-click opens the wheel."):format(addon.OpenKeyName(db))}
     end

@@ -21,6 +21,16 @@ local function IsSecret(value)
     return issecretvalue ~= nil and issecretvalue(value) == true
 end
 
+-- What a key is bound to, by its Key Bindings name ("Move Forward"), or nil
+-- when nothing is. Includes bindings that addons set as overrides.
+function addon.BindingOf(key)
+    if not GetBindingAction then return nil end
+    local ok, action = pcall(GetBindingAction, key, true)
+    if not ok or type(action) ~= "string" or action == "" then return nil end
+    local name = _G["BINDING_NAME_" .. action]
+    return type(name) == "string" and name ~= "" and name or action
+end
+
 local function ClientApi()
     return {
         UnitName = UnitName,
@@ -105,7 +115,7 @@ SLASH_EMOTEAT1 = "/emoteat"
 SLASH_EMOTEAT2 = "/ea"
 SlashCmdList.EMOTEAT = function(msg)
     if not db then return end
-    local lines, action = addon.RunCommand(db, msg)
+    local lines, action = addon.RunCommand(db, msg, {BindingOf = addon.BindingOf})
     for _, line in ipairs(lines) do Print(line) end
     if action == "wheel" then
         OpenForTarget()

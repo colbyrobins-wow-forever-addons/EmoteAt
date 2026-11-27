@@ -11,8 +11,14 @@ local panel, category
 local registered = false
 local keyButtons = {}
 local slotBoxes = {}
-local addButton, removeButton, captureButton
+local addButton, removeButton, captureButton, keyNote
 local capturing = false
+local KEY_NOTE = "Select Other key, click the button, then press a key or an extra "
+    .. "mouse button that has nothing bound to it."
+-- Shift, Ctrl, and Alt have their own choices, so recording ignores them.
+local MODIFIER_KEYS = {
+    LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
+}
 
 local function Print(line)
     DEFAULT_CHAT_FRAME:AddMessage("|cffd9a626Emote At|r: " .. line:gsub("^Emote At: ", ""))
@@ -22,11 +28,15 @@ function addon.RefreshSettings()
     local db = addon.db
     if not panel or not db then return end
     for key, button in pairs(keyButtons) do button:SetChecked(db.openKey == key) end
+    -- The record button works only while Other key is the chosen shortcut.
+    captureButton:SetEnabled(db.openKey == "CUSTOM")
     if capturing then
         captureButton:SetText("Press a key...")
     else
-        captureButton:SetText(db.customKey or "Choose key")
+        captureButton:SetText(db.customKey or "Set key")
     end
+    keyNote:SetText(KEY_NOTE)
+    keyNote:SetTextColor(1, 1, 1)
     for i, box in ipairs(slotBoxes) do
         local entry = db.emotes[i]
         box.number:SetShown(entry ~= nil)
@@ -38,12 +48,14 @@ function addon.RefreshSettings()
 end
 
 -- Runs a settings edit, reports its message, and redraws the window.
+-- Returns the message, if any.
 local function Apply(edit, ...)
     if not addon.db then return end
     local _, message = edit(addon.db, ...)
     if message then Print(message) end
     if addon.IsWheelShown() then addon.HideWheel() end
     addon.RefreshSettings()
+    return message
 end
 
 local function Heading(parent, text, y)
@@ -63,7 +75,8 @@ local function Hint(parent, text, y)
 end
 
 -- Records the next key (or extra mouse button) pressed as the shortcut.
--- The key is kept from the game while recording; Escape cancels.
+-- The key is kept from the game while recording; Escape cancels. A key that
+-- is already bound is refused, and the note under the button says why.
 local function StopCapture()
     if not capturing then return end
     capturing = false
@@ -72,6 +85,7 @@ local function StopCapture()
 end
 
 local function StartCapture()
+    if not (addon.db and addon.db.openKey == "CUSTOM") then return end
     capturing = true
     captureButton:EnableKeyboard(true)
     captureButton:SetPropagateKeyboardInput(false)
@@ -79,8 +93,14 @@ local function StartCapture()
 end
 
 local function Captured(key)
+    if MODIFIER_KEYS[key] then return end   -- keep waiting
     StopCapture()
-    if key ~= "ESCAPE" then Apply(addon.SetOpenKey, key) end
+    if key == "ESCAPE" then return end
+    local message = Apply(addon.SetOpenKey, key, addon.BindingOf)
+    if message then
+        keyNote:SetText(message:gsub("^Emote At: ", ""))
+        keyNote:SetTextColor(1, 0.3, 0.3)
+    end
 end
 
 -- Mouse buttons as key names: "MiddleButton" -> "BUTTON3", "Button4" -> "BUTTON4".
@@ -96,10 +116,7 @@ local function KeyButton(parent, key, x, y, text)
     label:SetPoint("LEFT", button, "RIGHT", 0, 1)
     label:SetText(text or addon.OPEN_KEYS[key])
     button:SetScript("OnClick", function()
-        if key == "CUSTOM" and not (addon.db and addon.db.customKey) then
-            StartCapture()   -- no key chosen yet: choose one first
-            return
-        end
+        StopCapture()
         Apply(function(db) db.openKey = key end)
     end)
     keyButtons[key] = button
@@ -187,8 +204,7 @@ local function CreatePanel(standalone)
     end
     KeyButton(panel, "CUSTOM", 12, top - 94, "Other key:")
     CaptureButton(panel, 120, top - 98)
-    Hint(panel, "Click the button, then press any key or an extra mouse button. "
-        .. "Pick one you don't use for moving: it still does its usual job.", top - 126)
+    keyNote = Hint(panel, KEY_NOTE, top - 126)
 
     Heading(panel, "Wheel emotes", top - 166)
     Hint(panel, "Type an emote name such as wave, hug, or roar, then press Enter. "

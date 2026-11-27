@@ -1,6 +1,8 @@
 -- Loads the whole addon against a stubbed client: menu hooks, the wheel,
 -- clicking an emote, and /ea.
 
+local fontStrings = {}
+
 local function NewObject()
     local obj = {scripts = {}, shown = false, points = {}}
     setmetatable(obj, {__index = function(_, key)
@@ -34,7 +36,11 @@ local function NewObject()
     obj.CreateLine = function() return NewObject() end
     obj.SetTextColor = function(self, r, g, b) self.color = {r, g, b} end
     obj.SetSize = function(self, w, h) self.w, self.h = w, h end
-    obj.CreateFontString = function() return NewObject() end
+    obj.CreateFontString = function()
+        local text = NewObject()
+        fontStrings[#fontStrings + 1] = text
+        return text
+    end
     obj.RegisterEvent = function(self, event) self.events = rawget(self, "events") or {}; self.events[event] = true end
     return obj
 end
@@ -72,6 +78,9 @@ IsControlKeyDown = function() return ctrlDown end
 IsAltKeyDown = function() return altDown end
 local keysDown = {}
 IsKeyDown = function(key) return keysDown[key] == true end
+local bindings = {W = "MOVEFORWARD", BUTTON5 = "CUSTOM_ACTION"}
+GetBindingAction = function(key) return bindings[key] or "" end
+BINDING_NAME_MOVEFORWARD = "Move Forward"
 local timers = {}
 C_Timer = {After = function(_, fn) timers[#timers + 1] = fn end}
 local function RunTimers()
@@ -373,10 +382,22 @@ assert(EmoteAtDB.openKey == "OFF")
 checks[1].scripts.OnClick(checks[1])
 assert(EmoteAtDB.openKey == "SHIFT")
 
+local keyNote
+for _, text in ipairs(fontStrings) do
+    if (rawget(text, "text_") or ""):find("^Select Other key") then keyNote = text end
+end
+assert(keyNote, "The window explains how to set a key")
+local function keyNoteText() return keyNote.text_ end
+-- The record button works only once Other key is selected.
+capture.EnableKeyboard = function(self, on) self.keyboard = on end
+assert(capture.enabled == false, "The record button is off while Shift is chosen")
+capture.scripts.OnClick(capture, "LeftButton")
+assert(capture.text_ == "G" and not rawget(capture, "keyboard"), "Clicking it then records nothing")
 -- Other key: choose the remembered key, or record a new one.
 checks[5].scripts.OnClick(checks[5])
-assert(EmoteAtDB.openKey == "CUSTOM" and checks[5].checked and capture.text_ == "G")
-capture.EnableKeyboard = function(self, on) self.keyboard = on end
+assert(EmoteAtDB.openKey == "CUSTOM" and checks[5].checked and capture.text_ == "G"
+    and capture.enabled == true, "Selecting Other key turns the record button on")
+assert(not rawget(capture, "keyboard"), "Selecting Other key does not start recording by itself")
 capture.scripts.OnClick(capture, "LeftButton")
 assert(capture.text_ == "Press a key..." and capture.keyboard == true, "Recording takes the keyboard")
 capture.scripts.OnClick(capture, "LeftButton")
@@ -398,17 +419,36 @@ capture.scripts.OnClick(capture, "MiddleButton")
 assert(EmoteAtDB.customKey == "BUTTON3", "The middle button is BUTTON3")
 capture.scripts.OnClick(capture, "LeftButton")
 capture.scripts.OnKeyDown(capture, "LCTRL")
-assert(EmoteAtDB.openKey == "CTRL" and checks[2].checked, "Pressing Ctrl picks Ctrl")
+assert(capture.text_ == "Press a key..." and EmoteAtDB.openKey == "CUSTOM",
+    "Modifier keys are ignored while recording")
+-- Bound keys are refused, with the reason under the button.
+capture.scripts.OnKeyDown(capture, "W")
+assert(EmoteAtDB.customKey == "BUTTON3" and capture.text_ == "BUTTON3" and capture.keyboard == false)
+assert(keyNoteText():find("W is already bound to Move Forward"), "The window says why")
+assert(chat[#chat]:find("W is already bound to Move Forward"))
+capture.scripts.OnClick(capture, "LeftButton")
+assert(keyNoteText():find("^Select Other key"), "The note resets on the next try")
+capture.scripts.OnClick(capture, "Button5")
+assert(EmoteAtDB.customKey == "BUTTON3" and keyNoteText():find("BUTTON5 is already bound to CUSTOM_ACTION"),
+    "Bound mouse buttons are refused, named by action when they have no display name")
 capture.scripts.OnClick(capture, "LeftButton")
 panel:Show()
 panel:Hide()
 assert(capture.keyboard == false and capture.text_ == "BUTTON3", "Closing the window stops recording")
--- Other key with no key chosen yet starts recording.
+-- Choosing another key stops recording.
+capture.scripts.OnClick(capture, "LeftButton")
+checks[2].scripts.OnClick(checks[2])
+assert(EmoteAtDB.openKey == "CTRL" and capture.keyboard == false and capture.enabled == false)
+-- Other key with no key set yet: selected, then set with the button.
 EmoteAtDB.customKey = nil
 checks[5].scripts.OnClick(checks[5])
-assert(capture.text_ == "Press a key..." and EmoteAtDB.openKey == "CTRL")
+assert(EmoteAtDB.openKey == "CUSTOM" and capture.text_ == "Set key" and not capture.keyboard)
+capture.scripts.OnClick(capture, "LeftButton")
 capture.scripts.OnKeyDown(capture, "J")
 assert(EmoteAtDB.openKey == "CUSTOM" and EmoteAtDB.customKey == "J")
+-- The slash command checks bindings too.
+SlashCmdList.EMOTEAT("key w")
+assert(EmoteAtDB.customKey == "J" and chat[#chat]:find("already bound"))
 checks[1].scripts.OnClick(checks[1])
 
 -- Typing an emote and leaving the box saves it; bad text is put back.

@@ -21,6 +21,7 @@ read_globals = {
     "CreateFrame",
     "DEFAULT_CHAT_FRAME",
     "DoEmote",
+    "GetBindingAction",
     "GetCursorPosition",
     "GetMouseFoci",
     "GetMouseFocus",

@@ -215,9 +215,30 @@ assert(addon.SetOpenKey(db, "BUTTON4") and db.openKey == "CUSTOM" and addon.Open
 local saved = addon.LoadDB({openKey = "CUSTOM", customKey = "h"})
 assert(saved.openKey == "CUSTOM" and saved.customKey == "H", "A saved key is kept")
 saved = addon.LoadDB({openKey = "CUSTOM", customKey = "nonsense"})
-assert(saved.openKey == "SHIFT" and saved.customKey == nil, "A damaged key falls back to Shift")
+assert(saved.openKey == "CUSTOM" and saved.customKey == nil, "A damaged key is dropped")
 saved = addon.LoadDB({openKey = "CUSTOM"})
-assert(saved.openKey == "SHIFT", "Custom with no key falls back to Shift")
+assert(saved.openKey == "CUSTOM" and addon.OpenKeyName(saved) == nil,
+    "Other key with no key set yet is kept")
+lines = addon.RunCommand(saved, "key")
+assert(lines[1]:find("no shortcut key is set"), "Reports a missing key")
+
+-- Keys that are already bound are refused.
+local bindings = {W = "Move Forward", ["1"] = "Action Button 1"}
+local function bindingOf(key) return bindings[key] end
+local why
+changed, message, why = addon.SetOpenKey(db, "w", bindingOf)
+assert(not changed and why == "bound" and db.openKey == "CUSTOM" and db.customKey == "BUTTON4")
+assert(message == "Emote At: W is already bound to Move Forward. Choose a key with nothing "
+    .. "bound to it, or clear that binding in Key Bindings first.")
+changed, message, why = addon.SetOpenKey(db, "nonsense", bindingOf)
+assert(not changed and why == "invalid")
+assert(addon.SetOpenKey(db, "g", bindingOf) and db.customKey == "G", "Unbound keys are accepted")
+assert(addon.SetOpenKey(db, "ctrl", bindingOf) and db.openKey == "CTRL", "Modifiers skip the check")
+lines = addon.RunCommand(db, "key 1", {BindingOf = bindingOf})
+assert(lines[1]:find("1 is already bound to Action Button 1") and db.openKey == "CTRL",
+    "The slash command refuses bound keys too")
+lines = addon.RunCommand(db, "key h", {BindingOf = bindingOf})
+assert(db.openKey == "CUSTOM" and db.customKey == "H" and lines[1]:find("^Emote At: H %+"))
 addon.RunCommand(db, "key shift")
 
 -- The 1.0.0 commands still work.

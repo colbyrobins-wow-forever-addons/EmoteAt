@@ -9,9 +9,9 @@
   with Ctrl or Alt + right-click instead of Shift; `/ea key off` turns the
   shortcut off. `/ea shift on|off` still works, and a shortcut turned off in
   1.0.0 stays off.
-- **Any key as the shortcut.** `/ea key g` (or **Other key** in the settings
-  window, which records the next key you press) uses any key or extra mouse
-  button instead.
+- **Any key as the shortcut.** Select **Other key** in the settings window,
+  click its button, and press a key or extra mouse button (or type
+  `/ea key g`). Keys already bound to something in Key Bindings are refused.
 
 ## 1.0.0 - 2026-11-26
 

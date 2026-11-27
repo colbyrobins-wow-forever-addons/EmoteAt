@@ -7,10 +7,10 @@ opens around your cursor; click one to perform it at that player.
 the wheel straight away. This works on players in the world, unit frames
 (target, focus, party, raid), the friends list, and chat names. If Shift
 clashes with a click-casting addon, switch to Ctrl, Alt, or any other key or
-extra mouse button (`/ea key g`, or **Other key** in `/ea config`), or turn
-the shortcut off with `/ea key off`. A key other than Shift, Ctrl, or Alt
-still does its usual job while you hold it, so pick one you don't use for
-moving.
+extra mouse button, or turn the shortcut off with `/ea key off`. To use
+another key, select **Other key** in `/ea config`, click the button next to
+it, and press the key (or type `/ea key g`). The key must have nothing bound
+to it in Key Bindings, so holding it never does something else as well.
 
 ## Where the menu entry appears
 
@@ -35,7 +35,7 @@ friend has to be nearby for the emote to name them, as with typing `/wave Name`.
 | `/ea` or `/emoteat` | Open the wheel for your current target (or no one) |
 | `/ea config` | Open the settings window (also under Options > AddOns > Emote At) |
 | `/ea key shift` / `ctrl` / `alt` / `off` | Choose the key you hold while you right-click, or turn the shortcut off |
-| `/ea key <key>` | Use any other key, e.g. `/ea key g`, `/ea key f5`, `/ea key button4` |
+| `/ea key <key>` | Use any other unbound key, e.g. `/ea key g`, `/ea key f5`, `/ea key button4` |
 | `/ea list` | Show the wheel's emotes |
 | `/ea set <slot> <emote> [label]` | Change a slot, e.g. `/ea set 3 kiss Smooch` |
 | `/ea add <emote> [label]` | Add a slot (up to 16) |
