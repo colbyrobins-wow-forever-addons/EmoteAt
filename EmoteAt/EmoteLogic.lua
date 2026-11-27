@@ -175,10 +175,60 @@ function addon.Approach(current, goal, elapsed, speed)
     return math.max(current - step, goal)
 end
 
+-- Settings window edits. Each returns true when it changed something, or
+-- false and a message to show.
+
+-- Puts the emote typed in a slot's box into that slot. A slot keeps its
+-- custom label while its emote stays the same.
+function addon.EditSlot(db, slot, text)
+    local entry = db.emotes[slot]
+    if not entry then return false end
+    local token = addon.NormalizeToken(text)
+    if not token then
+        return false, "Emote At: type an emote name such as wave or hug."
+    end
+    if token == entry.token then return false end
+    db.emotes[slot] = {token = token, label = addon.DefaultLabel(token)}
+    return true
+end
+
+-- Adds a slot holding the first default emote not already on the wheel.
+function addon.AddSlot(db)
+    local emotes = db.emotes
+    if #emotes >= addon.MAX_SLOTS then
+        return false, "Emote At: the wheel is full (" .. addon.MAX_SLOTS .. " slots)."
+    end
+    local used = {}
+    for _, entry in ipairs(emotes) do used[entry.token] = true end
+    local pick = addon.DEFAULT_EMOTES[1]
+    for _, entry in ipairs(addon.DEFAULT_EMOTES) do
+        if not used[entry.token] then
+            pick = entry
+            break
+        end
+    end
+    emotes[#emotes + 1] = {token = pick.token, label = pick.label}
+    return true
+end
+
+function addon.RemoveLastSlot(db)
+    if #db.emotes <= addon.MIN_SLOTS then
+        return false, "Emote At: the wheel needs at least " .. addon.MIN_SLOTS .. " slots."
+    end
+    table.remove(db.emotes)
+    return true
+end
+
+function addon.ResetEmotes(db)
+    db.emotes = CopyEmotes(addon.DEFAULT_EMOTES)
+    return true
+end
+
 local HELP = {
     "Emote At: right-click a player or friend and choose Emote At,",
     "or hold a key (Shift by default) while you right-click to skip the menu.",
     "/ea - open the wheel for your target",
+    "/ea config - open the settings window",
     "/ea key shift|ctrl|alt|off - choose the shortcut key, or turn it off",
     "/ea list - show the wheel's emotes",
     "/ea set <slot> <emote> [label] - change a slot, e.g. /ea set 3 kiss",
@@ -187,15 +237,19 @@ local HELP = {
     "/ea reset - restore the default emotes",
 }
 
--- Runs a settings command. Returns the lines to print, and true when the
--- command was "open" (no arguments) so the caller can show the wheel.
+local SETTINGS_WORDS = {config = true, options = true, settings = true}
+
+-- Runs a settings command. Returns the lines to print, and "wheel" (no
+-- arguments) or "settings" when the caller should open the wheel or the
+-- settings window.
 function addon.RunCommand(db, msg)
     local words = {}
     for word in tostring(msg or ""):gmatch("%S+") do words[#words + 1] = word end
     local cmd = (words[1] or ""):lower()
     local emotes = db.emotes
 
-    if cmd == "" then return {}, true end
+    if cmd == "" then return {}, "wheel" end
+    if SETTINGS_WORDS[cmd] then return {}, "settings" end
     if cmd == "help" then return HELP end
     if cmd == "list" then
         local lines = {"Emote At slots:"}
@@ -219,7 +273,7 @@ function addon.RunCommand(db, msg)
         return {("Emote At: %s + right-click opens the wheel."):format(addon.OPEN_KEYS[db.openKey])}
     end
     if cmd == "reset" then
-        db.emotes = CopyEmotes(addon.DEFAULT_EMOTES)
+        addon.ResetEmotes(db)
         return {"Emote At: default emotes restored."}
     end
 

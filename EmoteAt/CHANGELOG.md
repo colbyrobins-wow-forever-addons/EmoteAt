@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Settings window.** `/ea config`, or Options > AddOns > Emote At: pick
+  the shortcut key, type the emote for each slot, and add, remove, or reset
+  slots. Changes save as you make them.
 - **Choose the shortcut key.** `/ea key ctrl` or `/ea key alt` opens the wheel
   with Ctrl or Alt + right-click instead of Shift; `/ea key off` turns the
   shortcut off. `/ea shift on|off` still works, and a shortcut turned off in

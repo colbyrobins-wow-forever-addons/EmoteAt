@@ -67,3 +67,21 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
   Alt + right-click opens a menu there (if it does, the wheel should replace
   it). Also confirm Shift then does nothing, `/ea key off`, and that the
   setting survives `/reload`.
+
+## 2026-11-27: settings window (unreleased)
+
+- New `Settings.lua` (added to the TOC; restart the client to load it). A
+  canvas panel registered under Options > AddOns > Emote At, opened by
+  `/ea config` (also `options`, `settings`), following the pattern
+  PallySealCooldowns and EverXP use on this client. A standalone movable
+  window is the fallback when the client has no AddOns options list.
+- Contents: Shift / Ctrl / Alt / Off key choice; one input box per slot (two
+  columns of 8), saved on Enter or leaving the box, Escape puts the old
+  emote back; Add slot, Remove last, Reset emotes. Editing closes an open
+  wheel. Slash commands refresh an open window. Not opened in combat.
+- `RunCommand` now returns `"wheel"` or `"settings"` as its action.
+- Local checks pass (luacheck on 4 files, both test suites, TOC check).
+- In game, to test: the panel appears under AddOns and `/ea config` opens it;
+  layout fits (boxes, slot numbers, buttons, hint wrapping); typing in a box
+  and pressing Enter or clicking away saves, Escape reverts; key choice and
+  slot changes take effect on the next wheel and survive `/reload`.

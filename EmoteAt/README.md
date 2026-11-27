@@ -30,6 +30,7 @@ friend has to be nearby for the emote to name them, as with typing `/wave Name`.
 | Command | What it does |
 | --- | --- |
 | `/ea` or `/emoteat` | Open the wheel for your current target (or no one) |
+| `/ea config` | Open the settings window (also under Options > AddOns > Emote At) |
 | `/ea key shift` / `ctrl` / `alt` / `off` | Choose the key you hold while you right-click, or turn the shortcut off |
 | `/ea list` | Show the wheel's emotes |
 | `/ea set <slot> <emote> [label]` | Change a slot, e.g. `/ea set 3 kiss Smooch` |

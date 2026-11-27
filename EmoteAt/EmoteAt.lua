@@ -101,12 +101,17 @@ SLASH_EMOTEAT1 = "/emoteat"
 SLASH_EMOTEAT2 = "/ea"
 SlashCmdList.EMOTEAT = function(msg)
     if not db then return end
-    local lines, open = addon.RunCommand(db, msg)
+    local lines, action = addon.RunCommand(db, msg)
     for _, line in ipairs(lines) do Print(line) end
-    if open then
+    if action == "wheel" then
         OpenForTarget()
-    elseif addon.IsWheelShown() then
-        addon.HideWheel()
+        return
+    end
+    if addon.IsWheelShown() then addon.HideWheel() end
+    if action == "settings" then
+        addon.OpenSettings()
+    else
+        addon.RefreshSettings()   -- show slash-command changes in an open window
     end
 end
 
@@ -145,6 +150,9 @@ events:SetScript("OnEvent", function(self, event, arg1)
     self:UnregisterEvent("ADDON_LOADED")
     EmoteAtDB = addon.LoadDB(EmoteAtDB)
     db = EmoteAtDB
+    addon.db = db
     HookMenus()
+    local ok, err = pcall(addon.RegisterSettings)
+    if not ok then Print("could not add the settings window: " .. tostring(err)) end
     pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_UP")
 end)

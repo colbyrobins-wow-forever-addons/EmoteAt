@@ -111,7 +111,11 @@ assert(addon.ShiftClickUnit(world, clickApi) == nil, "Empty ground is ignored")
 -- Commands
 db = addon.LoadDB(nil)
 local lines, open = addon.RunCommand(db, "")
-assert(open == true and #lines == 0, "No arguments opens the wheel")
+assert(open == "wheel" and #lines == 0, "No arguments opens the wheel")
+for _, word in ipairs({"config", "options", "SETTINGS"}) do
+    lines, open = addon.RunCommand(db, word)
+    assert(open == "settings" and #lines == 0, word .. " opens the settings window")
+end
 lines, open = addon.RunCommand(db, "list")
 assert(not open and lines[2] == "1. Wave (/wave)")
 addon.RunCommand(db, "set 3 kiss Smooch")
@@ -135,6 +139,34 @@ lines = addon.RunCommand(db, "remove 1")
 assert(#db.emotes == addon.MIN_SLOTS and lines[1]:find("at least"))
 addon.RunCommand(db, "reset")
 assert(#db.emotes == #addon.DEFAULT_EMOTES and db.emotes[1].token == "WAVE")
+-- Settings window edits
+db = addon.LoadDB(nil)
+db.emotes[3] = {token = "KISS", label = "Smooch"}
+local changed, message = addon.EditSlot(db, 3, " Kiss ")
+assert(changed == false and message == nil and db.emotes[3].label == "Smooch",
+    "The same emote keeps its custom label")
+changed = addon.EditSlot(db, 3, "/roar")
+assert(changed and db.emotes[3].token == "ROAR" and db.emotes[3].label == "Roar")
+changed, message = addon.EditSlot(db, 3, "")
+assert(not changed and message:find("emote name") and db.emotes[3].token == "ROAR")
+changed, message = addon.EditSlot(db, 3, "two words")
+assert(not changed and message and db.emotes[3].token == "ROAR", "Bad text changes nothing")
+assert(addon.EditSlot(db, 99, "wave") == false, "Missing slots change nothing")
+-- Slot 3's HUG was replaced by ROAR, so HUG is the first default not on the wheel.
+assert(addon.AddSlot(db) and #db.emotes == 13 and db.emotes[13].token == "HUG")
+while #db.emotes < addon.MAX_SLOTS do addon.AddSlot(db) end
+assert(db.emotes[14].token == "WAVE", "With every default used, Wave is added")
+changed, message = addon.AddSlot(db)
+assert(not changed and message:find("full") and #db.emotes == addon.MAX_SLOTS)
+assert(addon.RemoveLastSlot(db) and #db.emotes == addon.MAX_SLOTS - 1)
+while #db.emotes > addon.MIN_SLOTS do addon.RemoveLastSlot(db) end
+changed, message = addon.RemoveLastSlot(db)
+assert(not changed and message:find("at least") and #db.emotes == addon.MIN_SLOTS)
+assert(db.emotes[3].token == "ROAR", "Remove last keeps the first slots")
+assert(addon.ResetEmotes(db) and #db.emotes == #addon.DEFAULT_EMOTES and db.emotes[3].token == "HUG")
+db.emotes[1].label = "Changed"
+assert(addon.DEFAULT_EMOTES[1].label == "Wave", "Reset copies the defaults")
+
 -- Shortcut key
 assert(db.openKey == "SHIFT", "Shortcut defaults to Shift")
 local old = addon.LoadDB({shiftOpen = false})

@@ -1,0 +1,187 @@
+-- Settings window: the shortcut key and the wheel's emotes. Listed under
+-- Options > AddOns > Emote At, and opened with /ea config. Changes save as
+-- they are made.
+local _, addon = ...
+
+local ROWS = addon.MAX_SLOTS / 2   -- two columns of slots
+local ROW_HEIGHT = 26
+local KEY_ORDER = {"SHIFT", "CTRL", "ALT", "OFF"}
+
+local panel, category
+local registered = false
+local keyButtons = {}
+local slotBoxes = {}
+local addButton, removeButton
+
+local function Print(line)
+    DEFAULT_CHAT_FRAME:AddMessage("|cffd9a626Emote At|r: " .. line:gsub("^Emote At: ", ""))
+end
+
+function addon.RefreshSettings()
+    local db = addon.db
+    if not panel or not db then return end
+    for key, button in pairs(keyButtons) do button:SetChecked(db.openKey == key) end
+    for i, box in ipairs(slotBoxes) do
+        local entry = db.emotes[i]
+        box.number:SetShown(entry ~= nil)
+        box:SetShown(entry ~= nil)
+        if entry then box:SetText(entry.token:lower()) end
+    end
+    addButton:SetEnabled(#db.emotes < addon.MAX_SLOTS)
+    removeButton:SetEnabled(#db.emotes > addon.MIN_SLOTS)
+end
+
+-- Runs a settings edit, reports its message, and redraws the window.
+local function Apply(edit, ...)
+    if not addon.db then return end
+    local _, message = edit(addon.db, ...)
+    if message then Print(message) end
+    if addon.IsWheelShown() then addon.HideWheel() end
+    addon.RefreshSettings()
+end
+
+local function Heading(parent, text, y)
+    local heading = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    heading:SetPoint("TOPLEFT", 16, y)
+    heading:SetText(text)
+    return heading
+end
+
+local function Hint(parent, text, y)
+    local hint = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hint:SetPoint("TOPLEFT", 16, y)
+    hint:SetWidth(340)
+    hint:SetJustifyH("LEFT")
+    hint:SetText(text)
+    return hint
+end
+
+local function KeyButton(parent, key, x, y)
+    local button = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    button:SetPoint("TOPLEFT", x, y)
+    local label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("LEFT", button, "RIGHT", 0, 1)
+    label:SetText(key == "OFF" and "Off" or addon.OPEN_KEYS[key])
+    button:SetScript("OnClick", function()
+        Apply(function(db) db.openKey = key end)
+    end)
+    keyButtons[key] = button
+end
+
+local function SlotBox(parent, slot, x, y)
+    local number = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    number:SetPoint("TOPRIGHT", parent, "TOPLEFT", x - 12, y - 4)
+    number:SetText(slot .. ".")
+    local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    box:SetPoint("TOPLEFT", x, y)
+    box:SetSize(120, 20)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(24)
+    box.number = number
+    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnEscapePressed", function(self)
+        addon.RefreshSettings()   -- put back what was there
+        self:ClearFocus()
+    end)
+    box:SetScript("OnEditFocusLost", function(self)
+        Apply(addon.EditSlot, slot, self:GetText())
+    end)
+    slotBoxes[slot] = box
+end
+
+local function Button(parent, text, x, y, onClick)
+    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    button:SetSize(104, 22)
+    button:SetPoint("TOPLEFT", x, y)
+    button:SetText(text)
+    button:SetScript("OnClick", onClick)
+    return button
+end
+
+-- standalone: a movable window of its own, for clients without an AddOns
+-- options list.
+local function CreatePanel(standalone)
+    panel = CreateFrame("Frame", "EmoteAtSettings", UIParent,
+        standalone and "BasicFrameTemplateWithInset" or nil)
+    panel.name = "Emote At"
+    panel:SetSize(380, 460)
+    local top = -16
+    if standalone then
+        top = -30
+        panel:SetPoint("CENTER")
+        panel:SetFrameStrata("DIALOG")
+        panel:SetMovable(true)
+        panel:EnableMouse(true)
+        panel:RegisterForDrag("LeftButton")
+        panel:SetScript("OnDragStart", panel.StartMoving)
+        panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
+        if panel.TitleText then panel.TitleText:SetText("Emote At") end
+        table.insert(UISpecialFrames, "EmoteAtSettings")
+    else
+        local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, top)
+        title:SetText("Emote At")
+        top = top - 26
+    end
+
+    Hint(panel, "Right-click a player or friend and choose Emote At to open the wheel.", top)
+
+    Heading(panel, "Shortcut key", top - 30)
+    Hint(panel, "Hold this key while you right-click to skip the menu.", top - 48)
+    for i, key in ipairs(KEY_ORDER) do KeyButton(panel, key, 12 + (i - 1) * 84, top - 64) end
+
+    Heading(panel, "Wheel emotes", top - 106)
+    Hint(panel, "Type an emote name such as wave, hug, or roar, then press Enter. "
+        .. "Slot 1 is at the top of the wheel; the rest go clockwise.", top - 124)
+    local gridTop = top - 160
+    for slot = 1, addon.MAX_SLOTS do
+        local column = slot > ROWS and 1 or 0
+        local row = (slot - 1) % ROWS
+        SlotBox(panel, slot, 44 + column * 170, gridTop - row * ROW_HEIGHT)
+    end
+
+    local buttonsY = gridTop - ROWS * ROW_HEIGHT - 8
+    addButton = Button(panel, "Add slot", 16, buttonsY, function() Apply(addon.AddSlot) end)
+    removeButton = Button(panel, "Remove last", 128, buttonsY,
+        function() Apply(addon.RemoveLastSlot) end)
+    Button(panel, "Reset emotes", 240, buttonsY, function() Apply(addon.ResetEmotes) end)
+
+    panel:SetScript("OnShow", addon.RefreshSettings)
+    panel.OnRefresh = addon.RefreshSettings
+    panel.refresh = addon.RefreshSettings
+    panel:Hide()
+end
+
+-- Adds the window to Options > AddOns. Runs once, out of combat.
+function addon.RegisterSettings()
+    if registered or InCombatLockdown() then return end
+    local modern = Settings and type(Settings.RegisterCanvasLayoutCategory) == "function"
+        and type(Settings.RegisterAddOnCategory) == "function"
+    if not modern and type(InterfaceOptions_AddCategory) ~= "function" then return end
+    if not panel then CreatePanel(false) end
+    if modern then
+        category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
+        Settings.RegisterAddOnCategory(category)
+    else
+        InterfaceOptions_AddCategory(panel)
+    end
+    registered = true
+end
+
+function addon.OpenSettings()
+    if InCombatLockdown() then
+        Print("open settings after combat.")
+        return
+    end
+    addon.RegisterSettings()
+    if category and type(Settings.OpenToCategory) == "function" then
+        Settings.OpenToCategory(category:GetID())
+        return
+    elseif registered and type(InterfaceOptionsFrame_OpenToCategory) == "function" then
+        InterfaceOptionsFrame_OpenToCategory(panel)
+        return
+    end
+    if not panel then CreatePanel(true) end
+    panel:Show()
+    addon.RefreshSettings()
+end

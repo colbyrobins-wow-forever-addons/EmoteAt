@@ -16,6 +16,10 @@ local function NewObject()
     end
     obj.IsShown = function(self) return self.shown end
     obj.SetText = function(self, text) self.text_ = text end
+    obj.GetText = function(self) return rawget(self, "text_") end
+    obj.SetShown = function(self, shown) self.shown = shown and true or false end
+    obj.SetChecked = function(self, checked) self.checked = checked end
+    obj.SetEnabled = function(self, enabled) self.enabled = enabled end
     obj.GetFrameLevel = function() return 1 end
     obj.SetPoint = function(self, ...) self.points[#self.points + 1] = {...} end
     obj.ClearAllPoints = function(self) self.points = {} end
@@ -83,8 +87,21 @@ Menu = {
     end,
 }
 
+local inCombat = false
+InCombatLockdown = function() return inCombat end
+local settingsCategory = {GetID = function() return 42 end}
+local openedCategory
+Settings = {
+    RegisterCanvasLayoutCategory = function(frame, name)
+        settingsCategory.frame, settingsCategory.name = frame, name
+        return settingsCategory
+    end,
+    RegisterAddOnCategory = function(cat) settingsCategory.registered = cat == settingsCategory end,
+    OpenToCategory = function(id) openedCategory = id end,
+}
+
 local addon = {}
-for _, file in ipairs({"EmoteLogic.lua", "Wheel.lua", "EmoteAt.lua"}) do
+for _, file in ipairs({"EmoteLogic.lua", "Wheel.lua", "Settings.lua", "EmoteAt.lua"}) do
     assert(loadfile("EmoteAt/" .. file))("EmoteAt", addon)
 end
 
@@ -288,6 +305,72 @@ events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
 RunTimers()
 assert(not addon.IsWheelShown(), "Errors from unit checks are contained")
 shiftDown = false
+
+-- Settings window: listed under Options > AddOns, opened with /ea config.
+assert(settingsCategory.registered and settingsCategory.name == "Emote At",
+    "The settings window is added to the AddOns options on load")
+local panel = settingsCategory.frame
+SlashCmdList.EMOTEAT("config")
+assert(openedCategory == 42, "/ea config opens the settings window")
+inCombat = true
+openedCategory = nil
+SlashCmdList.EMOTEAT("options")
+assert(openedCategory == nil and chat[#chat]:find("after combat"), "Settings wait for combat to end")
+inCombat = false
+
+-- Find the window's controls.
+local checks, boxes, buttons = {}, {}, {}
+for _, f in ipairs(frames) do
+    if f.kind == "CheckButton" then checks[#checks + 1] = f end
+    if f.kind == "EditBox" then boxes[#boxes + 1] = f end
+    if f.kind == "Button" and rawget(f, "text_") then buttons[f.text_] = f end
+end
+assert(#checks == 4 and #boxes == addon.MAX_SLOTS, "Four key choices and a box per slot")
+SlashCmdList.EMOTEAT("reset")
+panel.scripts.OnShow(panel)
+assert(checks[1].checked == true and checks[2].checked == false, "Shift is shown as chosen")
+assert(boxes[1].text_ == "wave" and boxes[12].shown and not boxes[13].shown,
+    "Boxes show the emotes, and only for slots in use")
+assert(buttons["Remove last"].enabled == true and buttons["Add slot"].enabled == true)
+
+-- Choosing a key saves it and moves the check.
+checks[3].scripts.OnClick(checks[3])
+assert(EmoteAtDB.openKey == "ALT" and checks[3].checked and not checks[1].checked)
+checks[4].scripts.OnClick(checks[4])
+assert(EmoteAtDB.openKey == "OFF")
+checks[1].scripts.OnClick(checks[1])
+assert(EmoteAtDB.openKey == "SHIFT")
+
+-- Typing an emote and leaving the box saves it; bad text is put back.
+boxes[2]:SetText("Roar")
+boxes[2].scripts.OnEditFocusLost(boxes[2])
+assert(EmoteAtDB.emotes[2].token == "ROAR" and boxes[2].text_ == "roar")
+boxes[2]:SetText("not an emote")
+boxes[2].scripts.OnEditFocusLost(boxes[2])
+assert(EmoteAtDB.emotes[2].token == "ROAR" and boxes[2].text_ == "roar" and chat[#chat]:find("emote name"))
+boxes[2]:SetText("cry")
+boxes[2].scripts.OnEscapePressed(boxes[2])
+assert(boxes[2].text_ == "roar", "Escape puts the old emote back")
+boxes[2].scripts.OnEditFocusLost(boxes[2])
+assert(EmoteAtDB.emotes[2].token == "ROAR", "Escape does not save")
+
+-- Add, remove, and reset.
+buttons["Add slot"].scripts.OnClick(buttons["Add slot"])
+assert(#EmoteAtDB.emotes == 13 and boxes[13].shown and boxes[13].text_ == "hello")
+for _ = 1, 3 do buttons["Add slot"].scripts.OnClick(buttons["Add slot"]) end
+assert(#EmoteAtDB.emotes == addon.MAX_SLOTS and buttons["Add slot"].enabled == false,
+    "Add is off when the wheel is full")
+for _ = 1, addon.MAX_SLOTS do buttons["Remove last"].scripts.OnClick(buttons["Remove last"]) end
+assert(#EmoteAtDB.emotes == addon.MIN_SLOTS and buttons["Remove last"].enabled == false
+    and not boxes[5].shown, "Remove stops at the minimum")
+addon.ShowWheel(EmoteAtDB.emotes, nil)
+buttons["Reset emotes"].scripts.OnClick(buttons["Reset emotes"])
+assert(#EmoteAtDB.emotes == 12 and boxes[2].text_ == "hello" and boxes[12].shown)
+assert(not addon.IsWheelShown(), "Editing closes an open wheel so it never shows old emotes")
+-- Slash commands update an open window.
+SlashCmdList.EMOTEAT("set 1 kiss")
+assert(boxes[1].text_ == "kiss")
+SlashCmdList.EMOTEAT("reset")
 
 -- A DoEmote error is reported instead of breaking the click.
 DoEmote = function() error("blocked") end
