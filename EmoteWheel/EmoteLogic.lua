@@ -157,12 +157,23 @@ function addon.ShiftClickUnit(focus, api)
     return unit
 end
 
--- Label shown in the wheel's center.
-function addon.TargetLabel(target)
-    if type(target) ~= "table" then return "Emote" end
+-- The wheel's center: a small caption over a large title. Shows the hovered
+-- emote, or who the wheel is for when nothing is hovered.
+function addon.CenterText(target, entry)
+    if type(entry) == "table" then
+        return "/" .. entry.token:lower(), entry.label
+    end
+    if type(target) ~= "table" then return "Emote Wheel", "Emote" end
     local name = target.name
-    if not name then return "Emote at\n" .. (target.unit or "target") end
-    return "Emote at\n" .. (name:match("^[^-]+") or name)
+    if not name then return "Emote at", target.unit or "target" end
+    return "Emote at", name:match("^[^-]+") or name
+end
+
+-- Moves current toward goal at speed per second, without overshooting.
+function addon.Approach(current, goal, elapsed, speed)
+    local step = elapsed * speed
+    if current < goal then return math.min(current + step, goal) end
+    return math.max(current - step, goal)
 end
 
 local HELP = {

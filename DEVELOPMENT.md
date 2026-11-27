@@ -36,6 +36,24 @@ The TOC shows 0.1.0 as a placeholder; no version has been released. Before the
 first CurseForge publish, add `## X-Curse-Project-ID` to the TOC and the
 `CF_API_TOKEN` repository secret, and create the `release/` upload kit.
 
+## 2026-11-26: Wheel visual redesign
+
+- Restyled in the modern game interface look: metallic gold gradient trim on
+  every button and on the wheel's rim, dark bronze fills, a soft gold glow and
+  smooth grow on hover, a gold pointer line from the center to the hovered
+  emote, and a fade-and-zoom on open with the game's menu sounds. The center
+  shows "Emote at" plus the target's name in their class color, and switches
+  to the hovered emote and its command. Hover tooltips removed.
+- Drawn only from masked solid textures (`TempPortraitAlphaMask`), gradients,
+  lines, and game fonts; no art files or atlases. Gradients, lines, and
+  animations fall back to plain drawing if the client lacks them.
+- Local: luacheck clean; both Lua suites pass via `scripts/check.ps1`.
+- In game: pending. Check that circles are round with smooth edges, the
+  gradient direction (bright gold on top), the glow strength, the open
+  animation, the pointer position, class colors on targets, text fit in each
+  slot, and the sounds.
+- No version change.
+
 ## 2026-11-26: Shift + right-click fix for unit frames and the world
 
 - In game (user report, commit `1420cae`): Shift + right-click on the target

@@ -19,7 +19,8 @@ appears on your own menu.
 
 - **Left-click** an emote to perform it at the player. The wheel closes.
 - **Right-click**, press **Escape**, or click outside the wheel to close it.
-- Hover an emote to see its chat command.
+- Hover an emote to see its name and chat command in the wheel's center.
+  The center otherwise shows who you are emoting at, in their class color.
 
 Emotes go to the player by name when they are not your current target, so a
 friend has to be nearby for the emote to name them, as with typing `/wave Name`.

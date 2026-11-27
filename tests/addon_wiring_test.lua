@@ -21,6 +21,15 @@ local function NewObject()
     obj.ClearAllPoints = function(self) self.points = {} end
     obj.CreateTexture = function() return NewObject() end
     obj.CreateMaskTexture = function() return NewObject() end
+    obj.CreateAnimationGroup = function()
+        local group = NewObject()
+        group.CreateAnimation = function() return NewObject() end
+        group.Play = function(self) self.played = (rawget(self, "played") or 0) + 1 end
+        return group
+    end
+    obj.CreateLine = function() return NewObject() end
+    obj.SetTextColor = function(self, r, g, b) self.color = {r, g, b} end
+    obj.SetSize = function(self, w, h) self.w, self.h = w, h end
     obj.CreateFontString = function() return NewObject() end
     obj.RegisterEvent = function(self, event) self.events = rawget(self, "events") or {}; self.events[event] = true end
     return obj
@@ -43,6 +52,13 @@ GetCursorPosition = function() return 1000, 800 end
 local chat = {}
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, msg) chat[#chat + 1] = msg end}
 local units = {player = "Me", target = "Bob"}
+UnitClass = function(unit) if unit == "target" then return "Mage", "MAGE" end end
+C_ClassColor = {GetClassColor = function(class)
+    if class == "MAGE" then return {r = 0.25, g = 0.78, b = 0.92} end
+end}
+local sounds = {}
+SOUNDKIT = {IG_MAINMENU_OPEN = 1, IG_MAINMENU_CLOSE = 2, IG_MAINMENU_OPTION_CHECKBOX_ON = 3}
+PlaySound = function(kit) sounds[#sounds + 1] = kit end
 UnitName = function(unit) return units[unit] end
 UnitIsUnit = function(a, b) return a == b end
 UnitExists = function(unit) return units[unit] ~= nil end
@@ -102,7 +118,10 @@ root.buttons[1].fn()
 assert(addon.IsWheelShown(), "Choosing the entry opens the wheel")
 local wheel
 for _, f in ipairs(frames) do if f.name == "EmoteWheelFrame" then wheel = f end end
-assert(wheel and wheel.label.text_ == "Emote at\nPal")
+assert(wheel and wheel.caption.text_ == "Emote at" and wheel.label.text_ == "Pal")
+assert(wheel.label.color[1] == 1, "A friend with no unit shows in white")
+assert(wheel.openAnimation.played == 1, "Opening plays the open animation")
+assert(sounds[#sounds] == 1, "Opening plays the open sound")
 assert(UISpecialFrames[1] == "EmoteWheelFrame", "Escape closes the wheel")
 -- Cursor at (500, 400) in UI units: the center of the screen, unclamped.
 local p = wheel.points[1]
@@ -112,6 +131,20 @@ assert(p[4] == 500 and p[5] == 400, "Wheel opens at the cursor")
 local slotButtons = {}
 for _, f in ipairs(frames) do if rawget(f, "entry") then slotButtons[#slotButtons + 1] = f end end
 assert(#slotButtons == 12)
+
+-- Hovering shows the emote in the center, points at it, and grows it.
+local hug = slotButtons[3]
+local restSize = hug.trim.w
+hug.scripts.OnEnter(hug)
+assert(wheel.caption.text_ == "/hug" and wheel.label.text_ == "Hug")
+wheel.scripts.OnUpdate(wheel, 0.05)
+assert(hug.grow > 0 and hug.grow < 1 and hug.trim.w > restSize, "Hover eases the button larger")
+wheel.scripts.OnUpdate(wheel, 1)
+assert(hug.grow == 1)
+hug.scripts.OnLeave(hug)
+assert(wheel.label.text_ == "Pal", "Leaving restores the name")
+wheel.scripts.OnUpdate(wheel, 1)
+assert(hug.grow == 0 and hug.trim.w == restSize)
 slotButtons[3].scripts.OnClick(slotButtons[3], "LeftButton")
 assert(emotes[1][1] == "HUG" and emotes[1][2] == "Pal", "Emote goes to the friend by name")
 assert(not addon.IsWheelShown(), "Clicking an emote closes the wheel")
@@ -127,6 +160,9 @@ hooks.MENU_UNIT_TARGET(nil, root, {unit = "target"})
 root.buttons[1].fn()
 slotButtons[1].scripts.OnClick(slotButtons[1], "LeftButton")
 assert(emotes[2][1] == "WAVE" and emotes[2][2] == "target")
+root.buttons[1].fn()
+assert(wheel.label.text_ == "Bob" and wheel.label.color[1] == 0.25, "Target name is class colored")
+addon.HideWheel()
 
 -- /ew opens for the current target; /ew list prints and does not open.
 SlashCmdList.EMOTEWHEEL("")
@@ -136,7 +172,7 @@ assert(not addon.IsWheelShown() and chat[#chat]:find("Bye"))
 units.target = nil
 SlashCmdList.EMOTEWHEEL("")
 assert(addon.IsWheelShown() and rawget(wheel, "target") == nil, "No target emotes at no one")
-assert(wheel.label.text_ == "Emote")
+assert(wheel.label.text_ == "Emote" and wheel.caption.text_ == "Emote Wheel")
 
 -- A wheel with fewer slots hides the extra buttons.
 addon.HideWheel()

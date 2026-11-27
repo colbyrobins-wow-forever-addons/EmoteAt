@@ -36,8 +36,21 @@ function addon.PerformEmote(token, target)
     if not ok then Print("could not perform /" .. token:lower() .. ": " .. tostring(err)) end
 end
 
+-- The target's class color as {r, g, b}, when the client will say.
+local function ClassColor(target)
+    local unit = addon.EmoteTarget(target, ClientApi())
+    if not unit or unit ~= (target and target.unit) then return nil end
+    local _, classFile = UnitClass(unit)
+    if type(classFile) ~= "string" or IsSecret(classFile) then return nil end
+    local color = C_ClassColor and C_ClassColor.GetClassColor(classFile)
+        or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile])
+    if not color then return nil end
+    return {color.r, color.g, color.b}
+end
+
 local function OpenFor(target)
-    addon.ShowWheel(db.emotes, target)
+    local ok, color = pcall(ClassColor, target)
+    addon.ShowWheel(db.emotes, target, ok and color or nil)
 end
 
 local function CloseMenus()
