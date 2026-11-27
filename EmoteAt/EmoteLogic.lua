@@ -165,15 +165,15 @@ function addon.Approach(current, goal, elapsed, speed)
 end
 
 local HELP = {
-    "Emote Wheel: right-click a player or friend and choose Emote Wheel,",
+    "Emote At: right-click a player or friend and choose Emote At,",
     "or Shift + right-click to open the wheel straight away.",
-    "/ew - open the wheel for your target",
-    "/ew shift on|off - turn the Shift + right-click shortcut on or off",
-    "/ew list - show the wheel's emotes",
-    "/ew set <slot> <emote> [label] - change a slot, e.g. /ew set 3 kiss",
-    "/ew add <emote> [label] - add a slot (up to " .. addon.MAX_SLOTS .. ")",
-    "/ew remove <slot> - remove a slot (at least " .. addon.MIN_SLOTS .. " remain)",
-    "/ew reset - restore the default emotes",
+    "/ea - open the wheel for your target",
+    "/ea shift on|off - turn the Shift + right-click shortcut on or off",
+    "/ea list - show the wheel's emotes",
+    "/ea set <slot> <emote> [label] - change a slot, e.g. /ea set 3 kiss",
+    "/ea add <emote> [label] - add a slot (up to " .. addon.MAX_SLOTS .. ")",
+    "/ea remove <slot> - remove a slot (at least " .. addon.MIN_SLOTS .. " remain)",
+    "/ea reset - restore the default emotes",
 }
 
 -- Runs a settings command. Returns the lines to print, and true when the
@@ -187,7 +187,7 @@ function addon.RunCommand(db, msg)
     if cmd == "" then return {}, true end
     if cmd == "help" then return HELP end
     if cmd == "list" then
-        local lines = {"Emote Wheel slots:"}
+        local lines = {"Emote At slots:"}
         for i, entry in ipairs(emotes) do
             lines[#lines + 1] = ("%d. %s (/%s)"):format(i, entry.label, entry.token:lower())
         end
@@ -200,14 +200,14 @@ function addon.RunCommand(db, msg)
         elseif value == "off" then
             db.shiftOpen = false
         elseif value ~= "" then
-            return {"Usage: /ew shift on|off"}
+            return {"Usage: /ea shift on|off"}
         end
-        return {"Emote Wheel: Shift + right-click opens the wheel: "
+        return {"Emote At: Shift + right-click opens the wheel: "
             .. (db.shiftOpen and "on" or "off") .. "."}
     end
     if cmd == "reset" then
         db.emotes = CopyEmotes(addon.DEFAULT_EMOTES)
-        return {"Emote Wheel: default emotes restored."}
+        return {"Emote At: default emotes restored."}
     end
 
     local labelFrom = cmd == "set" and 4 or 3
@@ -218,30 +218,30 @@ function addon.RunCommand(db, msg)
         local slot = tonumber(words[2])
         local token = addon.NormalizeToken(words[3])
         if not slot or slot ~= math.floor(slot) or slot < 1 or slot > #emotes or not token then
-            return {"Usage: /ew set <slot 1-" .. #emotes .. "> <emote> [label]"}
+            return {"Usage: /ea set <slot 1-" .. #emotes .. "> <emote> [label]"}
         end
         emotes[slot] = {token = token, label = label or addon.DefaultLabel(token)}
-        return {("Emote Wheel: slot %d is now %s."):format(slot, emotes[slot].label)}
+        return {("Emote At: slot %d is now %s."):format(slot, emotes[slot].label)}
     end
     if cmd == "add" then
         local token = addon.NormalizeToken(words[2])
-        if not token then return {"Usage: /ew add <emote> [label]"} end
+        if not token then return {"Usage: /ea add <emote> [label]"} end
         if #emotes >= addon.MAX_SLOTS then
-            return {"Emote Wheel: the wheel is full (" .. addon.MAX_SLOTS .. " slots)."}
+            return {"Emote At: the wheel is full (" .. addon.MAX_SLOTS .. " slots)."}
         end
         emotes[#emotes + 1] = {token = token, label = label or addon.DefaultLabel(token)}
-        return {("Emote Wheel: added %s as slot %d."):format(emotes[#emotes].label, #emotes)}
+        return {("Emote At: added %s as slot %d."):format(emotes[#emotes].label, #emotes)}
     end
     if cmd == "remove" then
         local slot = tonumber(words[2])
         if not slot or slot ~= math.floor(slot) or slot < 1 or slot > #emotes then
-            return {"Usage: /ew remove <slot 1-" .. #emotes .. ">"}
+            return {"Usage: /ea remove <slot 1-" .. #emotes .. ">"}
         end
         if #emotes <= addon.MIN_SLOTS then
-            return {"Emote Wheel: the wheel needs at least " .. addon.MIN_SLOTS .. " slots."}
+            return {"Emote At: the wheel needs at least " .. addon.MIN_SLOTS .. " slots."}
         end
         local removed = table.remove(emotes, slot)
-        return {("Emote Wheel: removed %s."):format(removed.label)}
+        return {("Emote At: removed %s."):format(removed.label)}
     end
     return HELP
 end

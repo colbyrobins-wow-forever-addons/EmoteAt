@@ -199,7 +199,7 @@ local function Build()
     catcher:SetScript("OnClick", function() addon.HideWheel() end)
     catcher:Hide()
 
-    wheel = CreateFrame("Frame", "EmoteWheelFrame", UIParent)
+    wheel = CreateFrame("Frame", "EmoteAtFrame", UIParent)
     wheel:SetSize(OUTER * 2, OUTER * 2)
     wheel:SetFrameStrata("FULLSCREEN_DIALOG")
     wheel:SetFrameLevel(catcher:GetFrameLevel() + 10)
@@ -213,7 +213,7 @@ local function Build()
     wheel:SetScript("OnUpdate", OnUpdate)
     wheel:Hide()
     -- Escape closes the wheel.
-    table.insert(UISpecialFrames, "EmoteWheelFrame")
+    table.insert(UISpecialFrames, "EmoteAtFrame")
 
     -- No backdrop: the buttons float on their own around the center.
 

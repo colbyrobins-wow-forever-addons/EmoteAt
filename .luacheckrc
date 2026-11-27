@@ -8,9 +8,9 @@ ignore = {
 
 -- Globals the addon writes.
 globals = {
-    "EmoteWheelDB",
-    "SLASH_EMOTEWHEEL1",
-    "SLASH_EMOTEWHEEL2",
+    "EmoteAtDB",
+    "SLASH_EMOTEAT1",
+    "SLASH_EMOTEAT2",
     "SlashCmdList",
 }
 

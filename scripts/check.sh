@@ -3,7 +3,7 @@
 # local results match CI. Run from the repository root; needs lua5.1 and luacheck.
 set -euo pipefail
 
-addon=EmoteWheel
+addon=EmoteAt
 
 echo "== luacheck"
 luacheck "$addon"

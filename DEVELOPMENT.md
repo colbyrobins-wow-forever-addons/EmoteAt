@@ -32,9 +32,26 @@ tests in `tests/`, and the TOC file check.
 
 Follow the release gate in `../WOW-ADDON-PRACTICES.md`. Assign a version, tag,
 or build an archive only after in-game acceptance and a release request.
-The TOC shows 0.1.0 as a placeholder; no version has been released. The CurseForge
-project ID (1834297) is in the TOC. Before the first publish, add the
-`CF_API_TOKEN` repository secret and finish the `release/` upload kit.
+The CurseForge project ID (1834297) is in the TOC, and the `CF_API_TOKEN`
+secret is set on https://github.com/colbyrobins-wow-forever-addons/EmoteAt.
+Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
+
+## 2026-11-26: Release preparation 1.0.0
+
+- Renamed the addon from Emote Wheel to **Emote At** to match the CurseForge
+  project: folder and TOC `EmoteAt`, menu entry and title "Emote At",
+  commands `/ea` and `/emoteat` (`/ew` clashed with Radial Emote Wheel),
+  saved settings `EmoteAtDB` (the old `EmoteWheelDB` held only defaults and
+  is not migrated), wheel frame `EmoteAtFrame`. The in-game test link moved
+  to the new folder.
+- The user accepted the latest look in game (no backdrop, no center disc or
+  text, smaller buttons) and asked to release. The rename itself is not yet
+  confirmed in game; behavior is otherwise unchanged from the accepted build.
+- Version 1.0.0: TOC, `EmoteAt/CHANGELOG.md`, READMEs,
+  `release/changelog-1.0.0.md`, `release/curseforge-description.md`, and
+  `release/UPLOAD-GUIDE.md`.
+- Local: luacheck clean; both Lua suites and the TOC check pass via
+  `scripts/check.ps1`.
 
 ## 2026-11-26: No center text
 

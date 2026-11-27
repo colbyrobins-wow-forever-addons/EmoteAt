@@ -1,5 +1,5 @@
 -- Loads the whole addon against a stubbed client: menu hooks, the wheel,
--- clicking an emote, and /ew.
+-- clicking an emote, and /ea.
 
 local function NewObject()
     local obj = {scripts = {}, shown = false, points = {}}
@@ -82,16 +82,16 @@ Menu = {
 }
 
 local addon = {}
-for _, file in ipairs({"EmoteLogic.lua", "Wheel.lua", "EmoteWheel.lua"}) do
-    assert(loadfile("EmoteWheel/" .. file))("EmoteWheel", addon)
+for _, file in ipairs({"EmoteLogic.lua", "Wheel.lua", "EmoteAt.lua"}) do
+    assert(loadfile("EmoteAt/" .. file))("EmoteAt", addon)
 end
 
 local events = frames[#frames]
 assert(events.events.ADDON_LOADED)
 events.scripts.OnEvent(events, "ADDON_LOADED", "SomethingElse")
-assert(EmoteWheelDB == nil, "Other addons' load events are ignored")
-events.scripts.OnEvent(events, "ADDON_LOADED", "EmoteWheel")
-assert(type(EmoteWheelDB) == "table" and #EmoteWheelDB.emotes == 12)
+assert(EmoteAtDB == nil, "Other addons' load events are ignored")
+events.scripts.OnEvent(events, "ADDON_LOADED", "EmoteAt")
+assert(type(EmoteAtDB) == "table" and #EmoteAtDB.emotes == 12)
 assert(hooks.MENU_UNIT_FRIEND and hooks.MENU_UNIT_TARGET and hooks.MENU_UNIT_PLAYER,
     "Friend, target, and player menus are hooked")
 
@@ -109,16 +109,16 @@ assert(#root.buttons == 0, "No entry on your own menu")
 
 root = NewRoot()
 hooks.MENU_UNIT_FRIEND(nil, root, {name = "Pal"})
-assert(#root.buttons == 1 and root.buttons[1].text == "Emote Wheel")
+assert(#root.buttons == 1 and root.buttons[1].text == "Emote At")
 root.buttons[1].fn()
 assert(addon.IsWheelShown(), "Choosing the entry opens the wheel")
 local wheel
-for _, f in ipairs(frames) do if f.name == "EmoteWheelFrame" then wheel = f end end
+for _, f in ipairs(frames) do if f.name == "EmoteAtFrame" then wheel = f end end
 assert(wheel and rawget(wheel, "target").name == "Pal")
 assert(rawget(wheel, "caption") == nil and rawget(wheel, "label") == nil, "No center text")
 assert(wheel.openAnimation.played == 1, "Opening plays the open animation")
 assert(sounds[#sounds] == 1, "Opening plays the open sound")
-assert(UISpecialFrames[1] == "EmoteWheelFrame", "Escape closes the wheel")
+assert(UISpecialFrames[1] == "EmoteAtFrame", "Escape closes the wheel")
 -- Cursor at (500, 400) in UI units: the center of the screen, unclamped.
 local p = wheel.points[1]
 assert(p[4] == 500 and p[5] == 400, "Wheel opens at the cursor")
@@ -157,24 +157,24 @@ root.buttons[1].fn()
 slotButtons[1].scripts.OnClick(slotButtons[1], "LeftButton")
 assert(emotes[2][1] == "WAVE" and emotes[2][2] == "target")
 
--- /ew opens for the current target; /ew list prints and does not open.
-SlashCmdList.EMOTEWHEEL("")
+-- /ea opens for the current target; /ea list prints and does not open.
+SlashCmdList.EMOTEAT("")
 assert(addon.IsWheelShown() and rawget(wheel, "target").unit == "target")
-SlashCmdList.EMOTEWHEEL("list")
+SlashCmdList.EMOTEAT("list")
 assert(not addon.IsWheelShown() and chat[#chat]:find("Bye"))
 units.target = nil
-SlashCmdList.EMOTEWHEEL("")
+SlashCmdList.EMOTEAT("")
 assert(addon.IsWheelShown() and rawget(wheel, "target") == nil, "No target emotes at no one")
 
 -- A wheel with fewer slots hides the extra buttons.
 addon.HideWheel()
-SlashCmdList.EMOTEWHEEL("remove 1")
-addon.ShowWheel(EmoteWheelDB.emotes, nil)
+SlashCmdList.EMOTEAT("remove 1")
+addon.ShowWheel(EmoteAtDB.emotes, nil)
 assert(slotButtons[12].shown == false and slotButtons[11].shown == true)
 
 -- Shift + right-click swaps the menu for the wheel (on by default).
 addon.HideWheel()
-assert(EmoteWheelDB.shiftOpen == true, "Shift shortcut is on by default")
+assert(EmoteAtDB.shiftOpen == true, "Shift shortcut is on by default")
 root = NewRoot()
 hooks.MENU_UNIT_FRIEND(nil, root, {name = "Pal"})
 RunTimers()
@@ -192,14 +192,14 @@ root = NewRoot()
 hooks.MENU_UNIT_FRIEND(nil, root, {isSelf = true, name = "Me"})
 RunTimers()
 assert(menusClosed == 1 and not addon.IsWheelShown(), "Shift on your own menu does nothing")
-SlashCmdList.EMOTEWHEEL("shift off")
-assert(EmoteWheelDB.shiftOpen == false and chat[#chat]:find("off"))
+SlashCmdList.EMOTEAT("shift off")
+assert(EmoteAtDB.shiftOpen == false and chat[#chat]:find("off"))
 root = NewRoot()
 hooks.MENU_UNIT_FRIEND(nil, root, {name = "Pal"})
 RunTimers()
 assert(menusClosed == 1 and not addon.IsWheelShown(), "Shortcut off keeps the menu")
-SlashCmdList.EMOTEWHEEL("shift on")
-assert(EmoteWheelDB.shiftOpen == true)
+SlashCmdList.EMOTEAT("shift on")
+assert(EmoteAtDB.shiftOpen == true)
 -- A client without Menu.GetManager still opens the wheel.
 Menu.GetManager = nil
 hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
@@ -235,11 +235,11 @@ events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
 RunTimers()
 assert(not addon.IsWheelShown(), "Right-click without Shift does nothing")
 shiftDown = true
-SlashCmdList.EMOTEWHEEL("shift off")
+SlashCmdList.EMOTEAT("shift off")
 events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")
 RunTimers()
 assert(not addon.IsWheelShown(), "Shortcut off ignores world clicks")
-SlashCmdList.EMOTEWHEEL("shift on")
+SlashCmdList.EMOTEAT("shift on")
 units.mouseover = "npc"
 UnitIsPlayer = function() error("restricted") end
 events.scripts.OnEvent(events, "GLOBAL_MOUSE_UP", "RightButton")

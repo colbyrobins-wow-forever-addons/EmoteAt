@@ -1,4 +1,4 @@
--- Wiring: saved settings, the right-click menu entry, emotes, and /ew.
+-- Wiring: saved settings, the right-click menu entry, emotes, and /ea.
 local addonName, addon = ...
 
 -- Right-click menus that name a player: target, party, raid, focus, friends
@@ -14,7 +14,7 @@ addon.MENU_TAGS = {
 local db
 
 local function Print(line)
-    DEFAULT_CHAT_FRAME:AddMessage("|cffd9a626Emote Wheel|r: " .. line:gsub("^Emote Wheel: ", ""))
+    DEFAULT_CHAT_FRAME:AddMessage("|cffd9a626Emote At|r: " .. line:gsub("^Emote At: ", ""))
 end
 
 local function IsSecret(value)
@@ -59,13 +59,13 @@ local function OnUnitMenu(_, root, contextData)
     local ok, target = pcall(addon.TargetFromMenu, contextData, ClientApi())
     if not ok or not target then return end
     root:CreateDivider()
-    root:CreateButton("Emote Wheel", function() OpenFor(target) end)
+    root:CreateButton("Emote At", function() OpenFor(target) end)
     if db.shiftOpen and IsShiftKeyDown() then SwapMenuForWheel(target) end
 end
 
 local function HookMenus()
     if not (Menu and Menu.ModifyMenu) then
-        Print("this client has no right-click menu hooks; use /ew with a target instead.")
+        Print("this client has no right-click menu hooks; use /ea with a target instead.")
         return
     end
     for _, tag in ipairs(addon.MENU_TAGS) do
@@ -73,7 +73,7 @@ local function HookMenus()
     end
 end
 
--- /ew with no arguments: wheel for your current target (or no one).
+-- /ea with no arguments: wheel for your current target (or no one).
 local function OpenForTarget()
     local target
     if UnitExists("target") then
@@ -82,9 +82,9 @@ local function OpenForTarget()
     OpenFor(target)
 end
 
-SLASH_EMOTEWHEEL1 = "/emotewheel"
-SLASH_EMOTEWHEEL2 = "/ew"
-SlashCmdList.EMOTEWHEEL = function(msg)
+SLASH_EMOTEAT1 = "/emoteat"
+SLASH_EMOTEAT2 = "/ea"
+SlashCmdList.EMOTEAT = function(msg)
     if not db then return end
     local lines, open = addon.RunCommand(db, msg)
     for _, line in ipairs(lines) do Print(line) end
@@ -128,8 +128,8 @@ events:SetScript("OnEvent", function(self, event, arg1)
     end
     if arg1 ~= addonName then return end
     self:UnregisterEvent("ADDON_LOADED")
-    EmoteWheelDB = addon.LoadDB(EmoteWheelDB)
-    db = EmoteWheelDB
+    EmoteAtDB = addon.LoadDB(EmoteAtDB)
+    db = EmoteAtDB
     HookMenus()
     pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_UP")
 end)

@@ -27,13 +27,13 @@ Hold **Shift** while you right-click to skip the menu entirely.
 
 | Command | What it does |
 | --- | --- |
-| `/ew` or `/emotewheel` | Open the wheel for your current target |
-| `/ew shift on` / `off` | Turn the Shift + right-click shortcut on or off |
-| `/ew list` | Show the wheel's emotes |
-| `/ew set <slot> <emote> [label]` | Change a slot, e.g. `/ew set 3 kiss Smooch` |
-| `/ew add <emote> [label]` | Add a slot (up to 16) |
-| `/ew remove <slot>` | Remove a slot (at least 4 remain) |
-| `/ew reset` | Restore the default emotes |
+| `/ea` or `/emoteat` | Open the wheel for your current target |
+| `/ea shift on` / `off` | Turn the Shift + right-click shortcut on or off |
+| `/ea list` | Show the wheel's emotes |
+| `/ea set <slot> <emote> [label]` | Change a slot, e.g. `/ea set 3 kiss Smooch` |
+| `/ea add <emote> [label]` | Add a slot (up to 16) |
+| `/ea remove <slot>` | Remove a slot (at least 4 remain) |
+| `/ea reset` | Restore the default emotes |
 
 Emotes are the names you would type after `/`, such as `wave`, `hug`, `roar`,
 or `kiss`. Settings are saved per account.

@@ -1,5 +1,5 @@
 local addon = {}
-assert(loadfile("EmoteWheel/EmoteLogic.lua"))("EmoteWheel", addon)
+assert(loadfile("EmoteAt/EmoteLogic.lua"))("EmoteAt", addon)
 
 local function near(a, b) return math.abs(a - b) < 1e-9 end
 
