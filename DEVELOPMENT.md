@@ -1,0 +1,54 @@
+# Development and release workflow
+
+## Purpose
+
+Emote Wheel adds an **Emote Wheel** entry to player and friend right-click
+menus that opens a clickable ring of emotes. Features are tested in game before
+a release version is assigned.
+
+## Development cycle
+
+1. Make a focused change with regression tests for changed behavior.
+2. Run the local checks and record what passed and what still needs the client.
+3. Commit focused changes after checks pass.
+4. Test in game through a junction from the client's
+   `Interface/AddOns/EmoteWheel` to this repository's `EmoteWheel` folder, set
+   up only when asked. `/reload` picks up edits; restart the client after adding
+   files or changing the TOC. Remove the link only with
+   `cmd /c rmdir "<client addon folder>"`.
+5. Record each test session below with the base commit, `git status --short`,
+   the checklist, and results.
+
+## Local checks
+
+```powershell
+scripts/check.ps1
+```
+
+Runs `scripts/check.sh` in Docker (Ubuntu 24.04, as CI): luacheck, the Lua
+tests in `tests/`, and the TOC file check.
+
+## Release gate
+
+Follow the release gate in `../WOW-ADDON-PRACTICES.md`. Assign a version, tag,
+or build an archive only after in-game acceptance and a release request.
+The TOC shows 0.1.0 as a placeholder; no version has been released. Before the
+first CurseForge publish, add `## X-Curse-Project-ID` to the TOC and the
+`CF_API_TOKEN` repository secret, and create the `release/` upload kit.
+
+## 2026-11-26: Initial Emote Wheel
+
+- Right-click menu entry (target, focus, party, raid, world players, chat,
+  friends incl. offline and Battle.net, guild, communities, recent allies)
+  opens a 12-emote wheel at the cursor. Click performs `DoEmote` at the player:
+  the unit while it is still the same player, otherwise the name. Escape,
+  right-click, or clicking outside closes it. `/ew` opens it for the target;
+  `/ew list|set|add|remove|reset` customize slots (4 to 16).
+- Local: luacheck clean; `emote_logic_test.lua` and `addon_wiring_test.lua`
+  pass in Docker via `scripts/check.ps1`.
+- In game: pending. To verify: the entry appears on each menu type and not on
+  your own; round buttons render (mask texture) and the wheel stays on screen
+  near edges; emotes name a nearby friend picked from the friends list; the
+  Battle.net friend menu tag (`MENU_UNIT_BN_FRIEND`) exists on this client;
+  emotes work in combat and in instances; slot changes persist after `/reload`.
+- No version change; nothing released. No test link set up.

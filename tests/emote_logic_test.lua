@@ -1,0 +1,112 @@
+local addon = {}
+assert(loadfile("EmoteWheel/EmoteLogic.lua"))("EmoteWheel", addon)
+
+local function near(a, b) return math.abs(a - b) < 1e-9 end
+
+-- Tokens
+assert(addon.NormalizeToken("wave") == "WAVE")
+assert(addon.NormalizeToken(" /hug ") == "HUG")
+assert(addon.NormalizeToken("") == nil)
+assert(addon.NormalizeToken("two words") == nil)
+assert(addon.NormalizeToken("bad;token") == nil)
+assert(addon.NormalizeToken(nil) == nil)
+assert(addon.DefaultLabel("SHY_SMILE") == "Shy smile")
+
+-- Saved settings
+local db = addon.LoadDB(nil)
+assert(#db.emotes == #addon.DEFAULT_EMOTES, "New settings get the default wheel")
+db.emotes[1].label = "Changed"
+assert(addon.DEFAULT_EMOTES[1].label == "Wave", "Settings must not share the default table")
+db = addon.LoadDB({emotes = {{token = "wave"}, {token = "hug", label = "Squeeze"},
+    {token = "bow"}, {token = "cheer"}, "junk", {token = "no good"}}})
+assert(#db.emotes == 4, "Invalid entries are dropped")
+assert(db.emotes[1].token == "WAVE" and db.emotes[1].label == "Wave")
+assert(db.emotes[2].label == "Squeeze")
+db = addon.LoadDB({emotes = {{token = "WAVE"}}})
+assert(#db.emotes == #addon.DEFAULT_EMOTES, "Too few slots fall back to defaults")
+db = addon.LoadDB({emotes = "broken"})
+assert(#db.emotes == #addon.DEFAULT_EMOTES)
+
+-- Geometry: slot 1 at the top, then clockwise.
+local x, y = addon.SlotOffset(1, 4, 100)
+assert(near(x, 0) and near(y, 100))
+x, y = addon.SlotOffset(2, 4, 100)
+assert(near(x, 100) and near(y, 0), "Second of four slots is to the right")
+x, y = addon.SlotOffset(3, 4, 100)
+assert(near(x, 0) and near(y, -100))
+x, y = addon.ClampCenter(10, 790, 150, 1000, 800)
+assert(x == 150 and y == 650, "Wheel is pushed fully on screen")
+x, y = addon.ClampCenter(500, 400, 150, 1000, 800)
+assert(x == 500 and y == 400)
+x, y = addon.ClampCenter(10, 10, 600, 1000, 800)
+assert(x == 500 and y == 400, "Oversized wheel centers on screen")
+
+-- Menu targets
+local names = {target = {"Bob", nil}, party1 = {"Ann", "OtherRealm"}, player = {"Me", nil}}
+local api = {
+    UnitName = function(unit) local n = names[unit] or {} return n[1], n[2] end,
+    UnitIsUnit = function(a, b) return a == b end,
+    IsSecret = function(v) return v == "SECRET" end,
+    PlayerName = "Me",
+}
+assert(addon.TargetFromMenu(nil, api) == nil)
+assert(addon.TargetFromMenu({isSelf = true, name = "Me"}, api) == nil, "Never yourself")
+assert(addon.TargetFromMenu({unit = "player"}, api) == nil, "Never yourself by unit")
+assert(addon.TargetFromMenu({name = "Me"}, api) == nil, "Never yourself by name")
+local t = addon.TargetFromMenu({unit = "target", name = "Bob"}, api)
+assert(t.name == "Bob" and t.unit == "target")
+t = addon.TargetFromMenu({unit = "party1"}, api)
+assert(t.name == "Ann-OtherRealm", "Cross-realm units keep their realm")
+t = addon.TargetFromMenu({name = "Friend"}, api)
+assert(t.name == "Friend" and t.unit == nil, "Friends list entries have only a name")
+t = addon.TargetFromMenu({name = "Pal", server = "Faraway"}, api)
+assert(t.name == "Pal-Faraway")
+t = addon.TargetFromMenu({name = "Pal-Faraway", server = "Faraway"}, api)
+assert(t.name == "Pal-Faraway", "Realm is not added twice")
+names.raid3 = {"SECRET", nil}
+t = addon.TargetFromMenu({unit = "raid3"}, api)
+assert(t.name == nil and t.unit == "raid3", "Secret names fall back to the unit")
+assert(addon.TargetFromMenu({}, api) == nil)
+
+-- Emote targets
+assert(addon.EmoteTarget({name = "Bob", unit = "target"}, api) == "target")
+names.target = {"Someone", nil}
+assert(addon.EmoteTarget({name = "Bob", unit = "target"}, api) == "Bob",
+    "A changed target falls back to the saved name")
+assert(addon.EmoteTarget({name = "Friend"}, api) == "Friend")
+assert(addon.EmoteTarget({unit = "raid3"}, api) == "raid3")
+assert(addon.EmoteTarget(nil, api) == nil, "No target emotes at no one")
+assert(addon.TargetLabel({name = "Pal-Faraway"}) == "Emote at\nPal")
+assert(addon.TargetLabel(nil) == "Emote")
+
+-- Commands
+db = addon.LoadDB(nil)
+local lines, open = addon.RunCommand(db, "")
+assert(open == true and #lines == 0, "No arguments opens the wheel")
+lines, open = addon.RunCommand(db, "list")
+assert(not open and lines[2] == "1. Wave (/wave)")
+addon.RunCommand(db, "set 3 kiss Smooch")
+assert(db.emotes[3].token == "KISS" and db.emotes[3].label == "Smooch")
+addon.RunCommand(db, "set 4 roar")
+assert(db.emotes[4].token == "ROAR" and db.emotes[4].label == "Roar")
+lines = addon.RunCommand(db, "set 99 wave")
+assert(lines[1]:find("^Usage"), "Out-of-range slot is rejected")
+lines = addon.RunCommand(db, "set 1.5 wave")
+assert(lines[1]:find("^Usage"))
+local count = #db.emotes
+addon.RunCommand(db, "add shy")
+assert(#db.emotes == count + 1 and db.emotes[count + 1].token == "SHY")
+addon.RunCommand(db, "remove 1")
+assert(#db.emotes == count and db.emotes[1].token == "HELLO")
+while #db.emotes < addon.MAX_SLOTS do addon.RunCommand(db, "add wave") end
+lines = addon.RunCommand(db, "add wave")
+assert(#db.emotes == addon.MAX_SLOTS and lines[1]:find("full"))
+while #db.emotes > addon.MIN_SLOTS do addon.RunCommand(db, "remove 1") end
+lines = addon.RunCommand(db, "remove 1")
+assert(#db.emotes == addon.MIN_SLOTS and lines[1]:find("at least"))
+addon.RunCommand(db, "reset")
+assert(#db.emotes == #addon.DEFAULT_EMOTES and db.emotes[1].token == "WAVE")
+lines = addon.RunCommand(db, "nonsense")
+assert(lines[1]:find("right%-click"), "Unknown commands show help")
+
+io.write("Emote logic tests passed.\n")

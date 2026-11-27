@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: Emote Wheel
+## Notes: Right-click a player or friend to pick an emote from a wheel.
+## Author: Colby
+## Version: 0.1.0
+## SavedVariables: EmoteWheelDB
+
+EmoteLogic.lua
+Wheel.lua
+EmoteWheel.lua
