@@ -22,8 +22,6 @@ local FILL_HI = {0.20, 0.15, 0.09, 0.96}
 local FILL_LO = {0.06, 0.04, 0.03, 0.96}
 local HOVER_HI = {0.42, 0.30, 0.10, 0.98}
 local HOVER_LO = {0.16, 0.10, 0.03, 0.98}
-local BACK_HI = {0.07, 0.06, 0.05, 0.80}
-local BACK_LO = {0.00, 0.00, 0.00, 0.55}
 local GLOW = {1.00, 0.78, 0.30}
 
 local wheel, catcher, pointer
@@ -216,31 +214,19 @@ local function Build()
     wheel:SetSize(OUTER * 2, OUTER * 2)
     wheel:SetFrameStrata("FULLSCREEN_DIALOG")
     wheel:SetFrameLevel(catcher:GetFrameLevel() + 10)
-    wheel:EnableMouse(true)
+    -- Clicks between the buttons fall through to the catcher and close it.
+    wheel:EnableMouse(false)
     wheel:SetClampedToScreen(true)
     wheel:SetScript("OnHide", function()
         catcher:Hide()
         Play("IG_MAINMENU_CLOSE")
-    end)
-    wheel:SetScript("OnMouseUp", function(_, mouseButton)
-        if mouseButton == "RightButton" then addon.HideWheel() end
     end)
     wheel:SetScript("OnUpdate", OnUpdate)
     wheel:Hide()
     -- Escape closes the wheel.
     table.insert(UISpecialFrames, "EmoteWheelFrame")
 
-    -- Backdrop: a dark smoked disc with a thin gold rim and a faint inner rim.
-    local rim = Disc(wheel, "BACKGROUND", -8, OUTER * 2)
-    Paint(rim, GOLD_HI, GOLD_LO)
-    rim:SetAlpha(0.85)
-    local back = Disc(wheel, "BACKGROUND", -7, OUTER * 2 - 4)
-    Paint(back, BACK_HI, BACK_LO)
-    local inner = Disc(wheel, "BACKGROUND", -6, (RADIUS - SLOT / 2 - 10) * 2)
-    Paint(inner, GOLD_HI, GOLD_LO)
-    inner:SetAlpha(0.25)
-    local innerBack = Disc(wheel, "BACKGROUND", -5, (RADIUS - SLOT / 2 - 10) * 2 - 2)
-    Paint(innerBack, BACK_HI, BACK_LO)
+    -- No backdrop: the buttons float on their own around the center.
 
     -- Pointer from the center to the hovered emote.
     if wheel.CreateLine then

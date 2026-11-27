@@ -36,6 +36,15 @@ The TOC shows 0.1.0 as a placeholder; no version has been released. Before the
 first CurseForge publish, add `## X-Curse-Project-ID` to the TOC and the
 `CF_API_TOKEN` repository secret, and create the `release/` upload kit.
 
+## 2026-11-26: Wheel without a backdrop
+
+- At the user's request, removed the large background disc and its rings: the
+  buttons and the center display float on their own. Clicks in the gaps
+  between buttons now close the wheel, like clicks outside it.
+- Local: luacheck clean; both Lua suites pass via `scripts/check.ps1`.
+- In game: pending.
+- No version change.
+
 ## 2026-11-26: Wheel visual redesign
 
 - Restyled in the modern game interface look: metallic gold gradient trim on
