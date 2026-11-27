@@ -48,7 +48,12 @@ first CurseForge publish, add `## X-Curse-Project-ID` to the TOC and the
   release cannot close it. Players only. The menu path stays for menus that
   still open with Shift held (friends list, chat).
 - Local: luacheck clean; both Lua suites pass via `scripts/check.ps1`.
-- In game: pending. Retest on the target frame, world players, party/raid
+- In game (user report, commit `7309633`): Shift + right-click opens the wheel
+  on same-faction players. NPCs do not open it, as designed. Enemy players not
+  tried yet.
+- Still pending: enemy players, party/raid frames, friends list, chat names,
+  camera turning, and the other cases below.
+- Original checklist: retest on the target frame, world players, party/raid
   frames, the friends list, and chat names. Also check that `GLOBAL_MOUSE_UP`
   fires on this client after a right-click in the world, and that Shift +
   right-click camera turning does not open the wheel.
