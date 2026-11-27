@@ -40,12 +40,27 @@ local function OpenFor(target)
     addon.ShowWheel(db.emotes, target)
 end
 
+local function CloseMenus()
+    local manager = Menu.GetManager and Menu.GetManager()
+    if manager and manager.CloseMenus then manager:CloseMenus() end
+end
+
+-- Shift + right-click: swap the menu for the wheel. Waits a frame so the menu
+-- finishes opening before it is closed.
+local function SwapMenuForWheel(target)
+    C_Timer.After(0, function()
+        pcall(CloseMenus)
+        OpenFor(target)
+    end)
+end
+
 local function OnUnitMenu(_, root, contextData)
     if not db then return end
     local ok, target = pcall(addon.TargetFromMenu, contextData, ClientApi())
     if not ok or not target then return end
     root:CreateDivider()
     root:CreateButton("Emote Wheel", function() OpenFor(target) end)
+    if db.shiftOpen and IsShiftKeyDown() then SwapMenuForWheel(target) end
 end
 
 local function HookMenus()

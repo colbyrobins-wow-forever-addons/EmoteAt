@@ -16,11 +16,13 @@ globals = {
 
 -- WoW API. Add new names here so typos still fail the lint.
 read_globals = {
+    "C_Timer",
     "CreateFrame",
     "DEFAULT_CHAT_FRAME",
     "DoEmote",
     "GameTooltip",
     "GetCursorPosition",
+    "IsShiftKeyDown",
     "issecretvalue",
     "Menu",
     "UIParent",

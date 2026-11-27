@@ -36,6 +36,29 @@ The TOC shows 0.1.0 as a placeholder; no version has been released. Before the
 first CurseForge publish, add `## X-Curse-Project-ID` to the TOC and the
 `CF_API_TOKEN` repository secret, and create the `release/` upload kit.
 
+## 2026-11-26: Shift + right-click shortcut
+
+- Holding Shift while right-clicking a player or friend closes the menu on the
+  next frame and opens the wheel instead (`Menu.GetManager():CloseMenus()`).
+  On by default; `/ew shift on|off` toggles it and is saved.
+- Local: luacheck clean; both Lua suites pass via `scripts/check.ps1`.
+- In game: pending. To verify: the menu closes cleanly and how briefly it
+  flashes; the wheel opens at the cursor; Shift + right-click on friends list,
+  chat names, and unit frames; `/ew shift off` restores the normal menu and
+  persists after `/reload`; no clash with click-casting addons.
+- No version change.
+
+## 2026-11-26: Test session setup
+
+- Junction created: `C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/EmoteWheel`
+  -> this repository's `EmoteWheel` folder. No folder existed there, so no
+  backup was needed. All 6 files read through the link match the source
+  (SHA-256).
+- Base commit `a7c5589`, no uncommitted addon changes.
+- The client was running when the link was made; a full restart is needed
+  before the addon loads.
+- Checklist: see the initial entry below. In-game acceptance pending.
+
 ## 2026-11-26: Initial Emote Wheel
 
 - Right-click menu entry (target, focus, party, raid, world players, chat,

@@ -3,6 +3,10 @@
 Right-click a player or a friend and choose **Emote Wheel**. A ring of emotes
 opens around your cursor; click one to perform it at that player.
 
+**Shortcut:** hold **Shift** while you right-click to skip the menu and open
+the wheel straight away. It is on by default; turn it off with `/ew shift off`
+if it clashes with a click-casting addon.
+
 ## Where the menu entry appears
 
 Right-click menus for your target, focus, party and raid members, players in
@@ -24,6 +28,7 @@ friend has to be nearby for the emote to name them, as with typing `/wave Name`.
 | Command | What it does |
 | --- | --- |
 | `/ew` or `/emotewheel` | Open the wheel for your current target (or no one) |
+| `/ew shift on` / `off` | Turn the Shift + right-click shortcut on or off |
 | `/ew list` | Show the wheel's emotes |
 | `/ew set <slot> <emote> [label]` | Change a slot, e.g. `/ew set 3 kiss Smooch` |
 | `/ew add <emote> [label]` | Add a slot (up to 16) |

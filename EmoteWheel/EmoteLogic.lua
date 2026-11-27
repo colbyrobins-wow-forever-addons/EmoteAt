@@ -61,6 +61,8 @@ end
 function addon.LoadDB(saved)
     local db = type(saved) == "table" and saved or {}
     db.emotes = ValidEmotes(db.emotes) or CopyEmotes(addon.DEFAULT_EMOTES)
+    -- Shift + right-click opens the wheel in place of the menu. On by default.
+    if type(db.shiftOpen) ~= "boolean" then db.shiftOpen = true end
     return db
 end
 
@@ -137,8 +139,10 @@ function addon.TargetLabel(target)
 end
 
 local HELP = {
-    "Emote Wheel: right-click a player or friend and choose Emote Wheel.",
+    "Emote Wheel: right-click a player or friend and choose Emote Wheel,",
+    "or Shift + right-click to open the wheel straight away.",
     "/ew - open the wheel for your target",
+    "/ew shift on|off - turn the Shift + right-click shortcut on or off",
     "/ew list - show the wheel's emotes",
     "/ew set <slot> <emote> [label] - change a slot, e.g. /ew set 3 kiss",
     "/ew add <emote> [label] - add a slot (up to " .. addon.MAX_SLOTS .. ")",
@@ -162,6 +166,18 @@ function addon.RunCommand(db, msg)
             lines[#lines + 1] = ("%d. %s (/%s)"):format(i, entry.label, entry.token:lower())
         end
         return lines
+    end
+    if cmd == "shift" then
+        local value = (words[2] or ""):lower()
+        if value == "on" then
+            db.shiftOpen = true
+        elseif value == "off" then
+            db.shiftOpen = false
+        elseif value ~= "" then
+            return {"Usage: /ew shift on|off"}
+        end
+        return {"Emote Wheel: Shift + right-click opens the wheel: "
+            .. (db.shiftOpen and "on" or "off") .. "."}
     end
     if cmd == "reset" then
         db.emotes = CopyEmotes(addon.DEFAULT_EMOTES)

@@ -1,7 +1,7 @@
 # Emote Wheel for WoW Forever
 
 Right-click a player or friend, choose **Emote Wheel**, and click an emote from
-a ring around your cursor. See the [addon README](EmoteWheel/README.md) for
+a ring around your cursor. Shift + right-click skips the menu. See the [addon README](EmoteWheel/README.md) for
 features and commands.
 
 Development follows [DEVELOPMENT.md](DEVELOPMENT.md) and the shared

@@ -50,8 +50,24 @@ local emotes = {}
 DoEmote = function(token, target) emotes[#emotes + 1] = {token, target} end
 SlashCmdList = {}
 
+local shiftDown = false
+IsShiftKeyDown = function() return shiftDown end
+local timers = {}
+C_Timer = {After = function(_, fn) timers[#timers + 1] = fn end}
+local function RunTimers()
+    local due = timers
+    timers = {}
+    for _, fn in ipairs(due) do fn() end
+end
+
 local hooks = {}
-Menu = {ModifyMenu = function(tag, fn) hooks[tag] = fn end}
+local menusClosed = 0
+Menu = {
+    ModifyMenu = function(tag, fn) hooks[tag] = fn end,
+    GetManager = function()
+        return {CloseMenus = function() menusClosed = menusClosed + 1 end}
+    end,
+}
 
 local addon = {}
 for _, file in ipairs({"EmoteLogic.lua", "Wheel.lua", "EmoteWheel.lua"}) do
@@ -127,6 +143,42 @@ addon.HideWheel()
 SlashCmdList.EMOTEWHEEL("remove 1")
 addon.ShowWheel(EmoteWheelDB.emotes, nil)
 assert(slotButtons[12].shown == false and slotButtons[11].shown == true)
+
+-- Shift + right-click swaps the menu for the wheel (on by default).
+addon.HideWheel()
+assert(EmoteWheelDB.shiftOpen == true, "Shift shortcut is on by default")
+root = NewRoot()
+hooks.MENU_UNIT_FRIEND(nil, root, {name = "Pal"})
+RunTimers()
+assert(menusClosed == 0 and not addon.IsWheelShown(), "Plain right-click keeps the menu")
+assert(#root.buttons == 1, "Plain right-click still offers the entry")
+shiftDown = true
+root = NewRoot()
+hooks.MENU_UNIT_FRIEND(nil, root, {name = "Pal"})
+assert(not addon.IsWheelShown(), "The swap waits until the menu has opened")
+RunTimers()
+assert(menusClosed == 1 and addon.IsWheelShown(), "Shift closes the menu and opens the wheel")
+assert(rawget(wheel, "target").name == "Pal")
+addon.HideWheel()
+root = NewRoot()
+hooks.MENU_UNIT_FRIEND(nil, root, {isSelf = true, name = "Me"})
+RunTimers()
+assert(menusClosed == 1 and not addon.IsWheelShown(), "Shift on your own menu does nothing")
+SlashCmdList.EMOTEWHEEL("shift off")
+assert(EmoteWheelDB.shiftOpen == false and chat[#chat]:find("off"))
+root = NewRoot()
+hooks.MENU_UNIT_FRIEND(nil, root, {name = "Pal"})
+RunTimers()
+assert(menusClosed == 1 and not addon.IsWheelShown(), "Shortcut off keeps the menu")
+SlashCmdList.EMOTEWHEEL("shift on")
+assert(EmoteWheelDB.shiftOpen == true)
+-- A client without Menu.GetManager still opens the wheel.
+Menu.GetManager = nil
+hooks.MENU_UNIT_FRIEND(nil, NewRoot(), {name = "Pal"})
+RunTimers()
+assert(addon.IsWheelShown())
+addon.HideWheel()
+shiftDown = false
 
 -- A DoEmote error is reported instead of breaking the click.
 DoEmote = function() error("blocked") end
