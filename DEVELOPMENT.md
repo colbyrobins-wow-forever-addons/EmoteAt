@@ -284,3 +284,13 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
   classes, Parchment/Comic/Minimal Flat dark text readable, fonts on
   Retro Pixel and Comic fit inside buttons, and the dropdown's headings and
   scrolling.
+
+## 2026-11-28: arrows beside the design list (unreleased)
+
+- User request: < and > buttons to step quickly through the designs.
+  Layout `[<] [list] [>]` (26 px arrows at x 16 and 234, list at x 48,
+  180 wide). They call `StepStyle`, which follows `WHEEL_STYLES` order (the
+  same order as the grouped list) and wraps around.
+- Local checks pass.
+- In game, to test: the arrows line up with the list, step one design at a
+  time with the list label and preview following, and wrap at both ends.

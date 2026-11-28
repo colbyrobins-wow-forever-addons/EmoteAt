@@ -685,6 +685,26 @@ assert(EmoteAtDB.wheelStyle == addon.WHEEL_STYLES[#addon.WHEEL_STYLES].id)
 assert(designButtons.Preview == nil, "No Preview button: the preview box is always there")
 SlashCmdList.EMOTEAT("style gold")
 assert(EmoteAtDB.wheelStyle == "gold" and designList.text_ == "Gold", "/ea style updates the dropdown")
+-- The arrows beside the list step through designs in its order.
+local previousDesign, nextDesign = designButtons["<"], designButtons[">"]
+assert(previousDesign and nextDesign, "Arrows on each side of the list")
+nextDesign.scripts.OnClick(nextDesign)
+assert(EmoteAtDB.wheelStyle == addon.WHEEL_STYLES[2].id and designList.text_ == addon.WHEEL_STYLES[2].name,
+    "Next picks the following design and the list shows it")
+do
+    local preview
+    for _, f in ipairs(frames) do if rawget(f, "ring") then preview = f end end
+    assert(preview.ring.buttons[1].text.color[1] == addon.WHEEL_STYLES[2].hoverText[1], "The preview follows the arrows")
+end
+previousDesign.scripts.OnClick(previousDesign)
+previousDesign.scripts.OnClick(previousDesign)
+assert(EmoteAtDB.wheelStyle == addon.WHEEL_STYLES[#addon.WHEEL_STYLES].id, "Previous wraps to the last design")
+nextDesign.scripts.OnClick(nextDesign)
+assert(EmoteAtDB.wheelStyle == "gold", "Next wraps to the first design")
+addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
+nextDesign.scripts.OnClick(nextDesign)
+assert(not addon.IsWheelShown(), "Stepping closes an open wheel")
+SlashCmdList.EMOTEAT("style gold")
 
 -- The small preview box: always there, redrawn as
 -- settings change, shows slot 1 hovered, and ignores the mouse.

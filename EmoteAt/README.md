@@ -37,7 +37,7 @@ appears on your own menu.
 - Other genres: Sci-fi HUD, Neon, Retro Pixel, Diamond, Minimal Flat,
   Comic, Steampunk, Runic, Pie Menu.
  Pick one from the dropdown list in
-`/ea config`; a small preview beside it shows the wheel as you change
+`/ea config`, or step through them with the **<** and **>** buttons beside it; a small preview beside it shows the wheel as you change
 settings, or use `/ea style` to list them and
 `/ea style frost` to choose one. With many slots the ring widens so the
 buttons never overlap.

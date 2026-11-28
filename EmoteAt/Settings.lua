@@ -369,9 +369,13 @@ local function CreatePanel(standalone)
     keyNote = Hint(panel, "", top - 126)
 
     Heading(panel, "Wheel design", top - 162)
-    styleDropdown = Dropdown(panel, 16, top - 182, 200, StyleChoices(),
+    -- [<] list [>]: the arrows step to the previous or next design, in the
+    -- list's order, wrapping around.
+    Button(panel, "<", 16, top - 183, function() Apply(addon.StepStyle, -1) end):SetWidth(26)
+    styleDropdown = Dropdown(panel, 48, top - 182, 180, StyleChoices(),
         function() return addon.db and addon.db.wheelStyle end,
         function(id) Apply(addon.SetStyle, id) end)
+    Button(panel, ">", 234, top - 183, function() Apply(addon.StepStyle, 1) end):SetWidth(26)
     -- Right of everything else, centered on the design row.
     PreviewBox(panel, 372, top - 194 + PREVIEW_SIZE / 2)
 
