@@ -9,17 +9,26 @@ local ROW_HEIGHT = 26
 local panel, category
 local registered = false
 local slotBoxes = {}
+local keyButtons = {}
 local addButton, removeButton, keyBox, keyNote
 
--- The shortcut is one box, as in Key Bindings: click it, then press what to
--- hold. Shift, Ctrl, or Alt pressed and released alone picks that key;
--- pressed with another key or mouse button, it makes a combination.
+-- Shortcut choices in one row, with each one's x position. Custom uses the
+-- key box below them.
+local KEY_CHOICES = {
+    {"SHIFT", "Shift", 12}, {"CTRL", "Ctrl", 80}, {"ALT", "Alt", 144},
+    {"CUSTOM", "Custom", 204}, {"OFF", "Off", 290},
+}
+
+-- The key box records only after it is clicked, and only while Custom is
+-- chosen. Its keyboard handlers exist only while recording: setting an
+-- OnKeyDown script turns a frame's keyboard input on, which would make the
+-- box catch every key from the moment the window opens.
 local capturing = false
-local pendingModifier          -- a modifier pressed while recording, not yet used
 local note                     -- {text, r, g, b} shown in place of the usual note
-local NOTE_IDLE = "Click the box, then press the key or combination to hold."
-local NOTE_RECORDING = "Press a key, a combination, or a mouse button. "
+local NOTE_RECORDING = "Press a key, a combination such as Shift+G, or a mouse button. "
     .. "Escape or right-click cancels."
+-- Shift, Ctrl, and Alt alone have their own choices; while recording they
+-- only count as part of a combination.
 local MODIFIER_KEYS = {
     LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
 }
@@ -28,23 +37,30 @@ local function Print(line)
     DEFAULT_CHAT_FRAME:AddMessage("|cffd9a626Emote At|r: " .. line:gsub("^Emote At: ", ""))
 end
 
-local function KeyBoxText(db)
-    if db.openKey == "OFF" then return "|cff808080Off|r" end
-    return addon.OpenKeyName(db) or "|cff808080Not set|r"
+local function IdleNote(db)
+    if db.openKey ~= "CUSTOM" then
+        return "Choose Custom to hold any unbound key or combination instead, such as G or Shift+G."
+    end
+    if not db.customKey then
+        return "Click the box, then press a key or combination that has nothing bound to it."
+    end
+    return "Click the box to change the custom key."
 end
 
 function addon.RefreshSettings()
     local db = addon.db
     if not panel or not db then return end
+    for key, button in pairs(keyButtons) do button:SetChecked(db.openKey == key) end
+    keyBox:SetEnabled(db.openKey == "CUSTOM")
     if capturing then
         keyBox:SetText("Press a key...")
         keyBox:LockHighlight()
         keyNote:SetText(NOTE_RECORDING)
         keyNote:SetTextColor(1, 0.82, 0)
     else
-        keyBox:SetText(KeyBoxText(db))
+        keyBox:SetText(db.customKey and addon.KeyComboText(db.customKey) or "Set key")
         keyBox:UnlockHighlight()
-        keyNote:SetText(note and note[1] or NOTE_IDLE)
+        keyNote:SetText(note and note[1] or IdleNote(db))
         keyNote:SetTextColor(note and note[2] or 0.8, note and note[3] or 0.8, note and note[4] or 0.8)
     end
     for i, box in ipairs(slotBoxes) do
@@ -84,56 +100,65 @@ local function Hint(parent, text, y)
     return hint
 end
 
--- Recording: keys go to the box, not the game, until one is chosen.
+local OnKeyDown   -- defined below; set as the box's handler only while recording
+
 local function StopCapture()
     if not capturing then return end
-    capturing, pendingModifier = false, nil
+    capturing = false
+    keyBox:SetScript("OnKeyDown", nil)
     keyBox:EnableKeyboard(false)
     addon.RefreshSettings()
 end
 
 local function StartCapture()
-    capturing, pendingModifier, note = true, nil, nil
+    if not (addon.db and addon.db.openKey == "CUSTOM") then return end
+    capturing, note = true, nil
+    keyBox:SetScript("OnKeyDown", OnKeyDown)
     keyBox:EnableKeyboard(true)
-    keyBox:SetPropagateKeyboardInput(false)
+    keyBox:SetPropagateKeyboardInput(false)   -- keep the key from the game
     addon.RefreshSettings()
 end
 
--- Saves a shortcut (a key word or combination) and says how it went.
-local function SetShortcut(text)
+-- Saves a recorded key or combination and says how it went.
+local function SetCustomKey(combo)
     StopCapture()
-    local message = Apply(addon.SetOpenKey, text, addon.BindingOf)
-    local db = addon.db
+    local message = Apply(addon.SetOpenKey, combo, addon.BindingOf)
     if message then
         note = {message:gsub("^Emote At: ", ""), 1, 0.3, 0.3}
-    elseif db.openKey == "OFF" then
-        note = {"Shortcut off. Use the menu's Emote At entry instead.", 0.8, 0.8, 0.8}
     else
-        note = {("Saved. Hold %s and right-click a player."):format(addon.OpenKeyName(db)),
+        note = {("Saved. Hold %s and right-click a player."):format(addon.OpenKeyName(addon.db)),
             0.3, 1, 0.3}
     end
     addon.RefreshSettings()
 end
 
-local function OnKeyDown(_, key)
-    if MODIFIER_KEYS[key] then
-        pendingModifier = key        -- alone, or the start of a combination
-    elseif key == "ESCAPE" then
+function OnKeyDown(_, key)
+    if not capturing or MODIFIER_KEYS[key] then return end   -- wait for the key itself
+    if key == "ESCAPE" then
         StopCapture()
     else
-        SetShortcut(addon.HeldCombo(key))
+        SetCustomKey(addon.HeldCombo(key))
     end
-end
-
-local function OnKeyUp(_, key)
-    -- A modifier released with nothing pressed after it: that key alone.
-    if capturing and key == pendingModifier then SetShortcut(key) end
 end
 
 -- Mouse buttons as key names: "MiddleButton" -> "BUTTON3", "Button4" -> "BUTTON4".
 local function MouseKey(button)
     if button == "MiddleButton" then return "BUTTON3" end
     return button:upper()
+end
+
+local function KeyChoice(parent, key, text, x, y)
+    local button = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    button:SetPoint("TOPLEFT", x, y)
+    local label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("LEFT", button, "RIGHT", 0, 1)
+    label:SetText(text)
+    button:SetScript("OnClick", function()
+        StopCapture()
+        note = nil
+        Apply(function(db) db.openKey = key end)   -- Custom waits for a click on the box
+    end)
+    keyButtons[key] = button
 end
 
 local function KeyBox(parent, x, y)
@@ -143,15 +168,13 @@ local function KeyBox(parent, x, y)
     keyBox:RegisterForClicks("AnyUp")
     keyBox:SetScript("OnClick", function(_, mouseButton)
         if not capturing then
-            StartCapture()
+            if mouseButton == "LeftButton" then StartCapture() end
         elseif mouseButton == "RightButton" then
             StopCapture()
         elseif mouseButton ~= "LeftButton" then
-            SetShortcut(addon.HeldCombo(MouseKey(mouseButton)))
+            SetCustomKey(addon.HeldCombo(MouseKey(mouseButton)))
         end
     end)
-    keyBox:SetScript("OnKeyDown", OnKeyDown)
-    keyBox:SetScript("OnKeyUp", OnKeyUp)
 end
 
 local function SlotBox(parent, slot, x, y)
@@ -190,7 +213,7 @@ local function CreatePanel(standalone)
     panel = CreateFrame("Frame", "EmoteAtSettings", UIParent,
         standalone and "BasicFrameTemplateWithInset" or nil)
     panel.name = "Emote At"
-    panel:SetSize(380, 484)
+    panel:SetSize(380, 516)
     local top = -16
     if standalone then
         top = -30
@@ -214,15 +237,19 @@ local function CreatePanel(standalone)
 
     Heading(panel, "Shortcut", top - 30)
     Hint(panel, "Hold this while you right-click a player to skip the menu.", top - 48)
-    KeyBox(panel, 16, top - 66)
-    Button(panel, "Default", 176, top - 67, function() SetShortcut("SHIFT") end):SetWidth(80)
-    Button(panel, "Off", 262, top - 67, function() SetShortcut("OFF") end):SetWidth(60)
-    keyNote = Hint(panel, NOTE_IDLE, top - 96)
+    for _, choice in ipairs(KEY_CHOICES) do
+        KeyChoice(panel, choice[1], choice[2], choice[3], top - 62)
+    end
+    local customLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    customLabel:SetPoint("TOPLEFT", 18, top - 100)
+    customLabel:SetText("Custom key:")
+    KeyBox(panel, 104, top - 94)
+    keyNote = Hint(panel, "", top - 126)
 
-    Heading(panel, "Wheel emotes", top - 130)
+    Heading(panel, "Wheel emotes", top - 162)
     Hint(panel, "Type an emote name such as wave, hug, or roar, then press Enter. "
-        .. "Slot 1 is at the top of the wheel; the rest go clockwise.", top - 148)
-    local gridTop = top - 184
+        .. "Slot 1 is at the top of the wheel; the rest go clockwise.", top - 180)
+    local gridTop = top - 216
     for slot = 1, addon.MAX_SLOTS do
         local column = slot > ROWS and 1 or 0
         local row = (slot - 1) % ROWS

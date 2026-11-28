@@ -163,3 +163,27 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
   a bound key (W) shows the red note; Default and Off; Escape cancels.
   Unknown: whether the box receives `OnKeyUp` for modifiers on this client
   (if Shift alone never saves, it doesn't).
+
+## 2026-11-28: shortcut choices back; key box records only when clicked
+
+- In-game report: with the settings window open, pressing any key tried to
+  set it as the shortcut. Cause: `SetScript("OnKeyDown", ...)` turns a
+  frame's keyboard input on, so the key box (given its handler at creation,
+  which also didn't check `capturing`) caught every key. Fixed: the box gets
+  its `OnKeyDown` handler only in `StartCapture` and loses it in
+  `StopCapture`, and the handler checks `capturing`. Regression test: the
+  box has no key handler and ignores keys until clicked, and after recording.
+- User request: Shift / Ctrl / Alt / Custom / Off choices are back (one row
+  of checkboxes, positioned individually to fit), with a **Custom key** box
+  below. The box is enabled only while Custom is chosen and records only
+  after a left-click on it. Choosing Custom does not start recording.
+  Modifiers alone are ignored while recording (they have their own
+  choices); held with a key or mouse button they make a combination.
+  Default and Off buttons and the release-a-modifier (`OnKeyUp`) path are
+  removed.
+- Window height 484 -> 516.
+- Local checks pass.
+- In game, to test: open the window and type; nothing changes. Shift, Ctrl,
+  Alt, Off each one click. Custom, then click the box, then G / Shift+G /
+  mouse button 4; W is refused in red; Escape cancels; the five choices fit
+  on one row without overlapping.

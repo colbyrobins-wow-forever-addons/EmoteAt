@@ -381,88 +381,113 @@ assert(openedCategory == nil and chat[#chat]:find("after combat"), "Settings wai
 inCombat = false
 
 -- Find the window's controls.
-local boxes, buttons, keyBox = {}, {}, nil
+local checks, boxes, buttons, keyBox = {}, {}, {}, nil
 for _, f in ipairs(frames) do
+    if f.kind == "CheckButton" then checks[#checks + 1] = f end
     if f.kind == "EditBox" then boxes[#boxes + 1] = f end
     if f.kind == "Button" and rawget(f, "text_") then buttons[f.text_] = f end
-    if f.kind == "Button" and f.scripts.OnKeyUp then keyBox = f end
+    if f.kind == "Button" and rawget(f, "w") == 150 and rawget(f, "h") == 24 then keyBox = f end
 end
-assert(#boxes == addon.MAX_SLOTS and keyBox, "A key box and a box per slot")
-for _, f in ipairs(frames) do
-    assert(f.kind ~= "CheckButton", "No checkboxes for the shortcut")
-end
+assert(#checks == 5 and #boxes == addon.MAX_SLOTS, "Five shortcut choices and a box per slot")
+local shiftChoice, ctrlChoice, altChoice, customChoice, offChoice = unpack(checks)
 keyBox.EnableKeyboard = function(self, on) self.keyboard = on end
 keyBox.LockHighlight = function(self) self.lit = true end
 keyBox.UnlockHighlight = function(self) self.lit = false end
 SlashCmdList.EMOTEAT("reset")
+SlashCmdList.EMOTEAT("key shift")
+EmoteAtDB.customKey = nil
 panel:Show()
-assert(keyBox.text_ == "Shift", "The box shows the current shortcut")
+assert(keyBox, "A custom key box")
+assert(shiftChoice.checked and not customChoice.checked, "Shift is shown as chosen")
 assert(boxes[1].text_ == "wave" and boxes[12].shown and not boxes[13].shown,
     "Boxes show the emotes, and only for slots in use")
 assert(buttons["Remove last"].enabled == true and buttons["Add slot"].enabled == true)
 local keyNote
 for _, text in ipairs(fontStrings) do
-    if (rawget(text, "text_") or ""):find("^Click the box") then keyNote = text end
+    if (rawget(text, "text_") or ""):find("^Choose Custom") then keyNote = text end
 end
-assert(keyNote, "The window says how to set the shortcut")
+assert(keyNote, "The window explains Custom")
 local function keyNoteText() return keyNote.text_ end
 local function Record() keyBox.scripts.OnClick(keyBox, "LeftButton") end
+local function Press(key) if keyBox.scripts.OnKeyDown then keyBox.scripts.OnKeyDown(keyBox, key) end end
 
--- Clicking the box records; the next key pressed is the shortcut.
+-- Opening the window never catches keys: the box has no key handler until
+-- it is clicked, so keys typed in the window go to the game as usual.
+assert(keyBox.scripts.OnKeyDown == nil and not rawget(keyBox, "keyboard"),
+    "The key box ignores the keyboard until clicked")
+Press("G")
+assert(EmoteAtDB.openKey == "SHIFT" and EmoteAtDB.customKey == nil, "Typing in the window sets nothing")
+
+-- Shift, Ctrl, Alt, and Off are one click each.
+ctrlChoice.scripts.OnClick(ctrlChoice)
+assert(EmoteAtDB.openKey == "CTRL" and ctrlChoice.checked and not shiftChoice.checked)
+altChoice.scripts.OnClick(altChoice)
+assert(EmoteAtDB.openKey == "ALT")
+offChoice.scripts.OnClick(offChoice)
+assert(EmoteAtDB.openKey == "OFF")
+-- The key box works only once Custom is chosen.
+assert(keyBox.enabled == false and keyBox.text_ == "Set key")
 Record()
-assert(keyBox.text_ == "Press a key..." and keyBox.keyboard == true and keyBox.lit,
-    "Recording takes the keyboard and lights the box")
+assert(keyBox.scripts.OnKeyDown == nil, "Clicking the box while Off records nothing")
+customChoice.scripts.OnClick(customChoice)
+assert(EmoteAtDB.openKey == "CUSTOM" and customChoice.checked and keyBox.enabled == true)
+assert(keyBox.scripts.OnKeyDown == nil, "Choosing Custom does not start recording by itself")
+assert(keyNoteText():find("^Click the box, then press"))
+
+-- Clicking the box records the next key.
+Record()
+assert(keyBox.text_ == "Press a key..." and keyBox.keyboard == true and keyBox.lit
+    and keyBox.scripts.OnKeyDown, "Recording takes the keyboard and lights the box")
 assert(keyNoteText():find("^Press a key"))
 Record()
 assert(keyBox.text_ == "Press a key...", "A left-click keeps waiting")
-keyBox.scripts.OnKeyDown(keyBox, "H")
+Press("H")
 assert(EmoteAtDB.openKey == "CUSTOM" and EmoteAtDB.customKey == "H" and keyBox.text_ == "H"
-    and keyBox.keyboard == false and not keyBox.lit, "A pressed key becomes the shortcut")
+    and keyBox.keyboard == false and not keyBox.lit, "A pressed key becomes the custom key")
+assert(keyBox.scripts.OnKeyDown == nil, "Recording ends: the box lets go of the keyboard")
 assert(keyNoteText() == "Saved. Hold H and right-click a player.")
--- A modifier pressed and released alone picks that modifier.
-Record()
-keyBox.scripts.OnKeyDown(keyBox, "LCTRL")
-assert(keyBox.text_ == "Press a key...", "Waits to see if a combination follows")
-keyBox.scripts.OnKeyUp(keyBox, "LCTRL")
-assert(EmoteAtDB.openKey == "CTRL" and keyBox.text_ == "Ctrl", "Ctrl alone picks Ctrl")
-Record()
-keyBox.scripts.OnKeyDown(keyBox, "RSHIFT")
-keyBox.scripts.OnKeyUp(keyBox, "RSHIFT")
-assert(EmoteAtDB.openKey == "SHIFT" and keyBox.text_ == "Shift")
--- A modifier held with another key makes a combination.
+Press("J")
+assert(EmoteAtDB.customKey == "H", "Keys after recording are ignored")
+-- Modifiers alone keep waiting; with a key they make a combination.
 Record()
 shiftDown, ctrlDown = true, true
-keyBox.scripts.OnKeyDown(keyBox, "LSHIFT")
-keyBox.scripts.OnKeyDown(keyBox, "LCTRL")
-keyBox.scripts.OnKeyDown(keyBox, "K")
+Press("LSHIFT")
+Press("LCTRL")
+assert(keyBox.text_ == "Press a key...", "Modifiers alone keep waiting")
+Press("K")
 assert(EmoteAtDB.customKey == "CTRL-SHIFT-K" and keyBox.text_ == "Ctrl+Shift+K")
-keyBox.scripts.OnKeyUp(keyBox, "LCTRL")
-assert(EmoteAtDB.openKey == "CUSTOM", "Letting go of the modifiers afterwards changes nothing")
 ctrlDown = false
 Record()
 keyBox.scripts.OnClick(keyBox, "Button4")
 assert(EmoteAtDB.customKey == "SHIFT-BUTTON4", "Shift with a mouse button")
 shiftDown = false
--- Cancelling.
-Record()
-keyBox.scripts.OnKeyDown(keyBox, "ESCAPE")
-assert(EmoteAtDB.customKey == "SHIFT-BUTTON4" and keyBox.text_ == "Shift+BUTTON4"
-    and keyBox.keyboard == false, "Escape cancels")
-Record()
-keyBox.scripts.OnClick(keyBox, "RightButton")
-assert(keyBox.keyboard == false and keyBox.text_ == "Shift+BUTTON4", "Right-click cancels")
-Record()
-panel:Hide()
-assert(keyBox.keyboard == false, "Closing the window stops recording")
-panel:Show()
-assert(keyNoteText():find("^Click the box"), "Reopening shows the usual note")
 Record()
 keyBox.scripts.OnClick(keyBox, "MiddleButton")
 assert(EmoteAtDB.customKey == "BUTTON3", "The middle button is BUTTON3")
+-- Cancelling.
+Record()
+Press("ESCAPE")
+assert(EmoteAtDB.customKey == "BUTTON3" and keyBox.text_ == "BUTTON3" and keyBox.keyboard == false,
+    "Escape cancels")
+Record()
+keyBox.scripts.OnClick(keyBox, "RightButton")
+assert(keyBox.keyboard == false and keyBox.scripts.OnKeyDown == nil, "Right-click cancels")
+Record()
+panel:Hide()
+assert(keyBox.keyboard == false and keyBox.scripts.OnKeyDown == nil, "Closing the window stops recording")
+panel:Show()
+assert(keyNoteText() == "Click the box to change the custom key.", "Reopening shows the usual note")
+Record()
+shiftChoice.scripts.OnClick(shiftChoice)
+assert(EmoteAtDB.openKey == "SHIFT" and keyBox.scripts.OnKeyDown == nil and keyBox.enabled == false,
+    "Choosing another option stops recording")
+assert(keyBox.text_ == "BUTTON3", "The custom key is remembered")
+customChoice.scripts.OnClick(customChoice)
+assert(EmoteAtDB.openKey == "CUSTOM" and EmoteAtDB.customKey == "BUTTON3")
 
 -- Bound keys are refused, with the reason under the box.
 Record()
-keyBox.scripts.OnKeyDown(keyBox, "W")
+Press("W")
 assert(EmoteAtDB.customKey == "BUTTON3" and keyBox.text_ == "BUTTON3" and keyBox.keyboard == false)
 assert(keyNoteText() == "W is already bound to Move Forward. Choose another, or clear it in Key Bindings.",
     "The window says why")
@@ -475,26 +500,14 @@ assert(EmoteAtDB.customKey == "BUTTON3" and keyNoteText():find("BUTTON5 is alrea
 bindings["SHIFT-L"] = "TOGGLEQUESTLOG"
 Record()
 shiftDown = true
-keyBox.scripts.OnKeyDown(keyBox, "L")
+Press("L")
 shiftDown = false
 assert(EmoteAtDB.customKey == "BUTTON3" and keyNoteText():find("Shift%+L is already bound"),
     "Bound combinations are refused")
-
--- Default and Off.
-Record()
-buttons.Off.scripts.OnClick(buttons.Off)
-assert(EmoteAtDB.openKey == "OFF" and keyBox.text_:find("Off") and keyBox.keyboard == false,
-    "Off turns the shortcut off and stops recording")
-assert(keyNoteText():find("^Shortcut off"))
-buttons.Default.scripts.OnClick(buttons.Default)
-assert(EmoteAtDB.openKey == "SHIFT" and keyBox.text_ == "Shift")
-EmoteAtDB.openKey, EmoteAtDB.customKey = "CUSTOM", nil
-addon.RefreshSettings()
-assert(keyBox.text_:find("Not set"), "A custom shortcut with no key reads Not set")
 -- The slash command checks bindings too.
 SlashCmdList.EMOTEAT("key w")
-assert(EmoteAtDB.customKey == nil and chat[#chat]:find("already bound"))
-buttons.Default.scripts.OnClick(buttons.Default)
+assert(EmoteAtDB.customKey == "BUTTON3" and chat[#chat]:find("already bound"))
+shiftChoice.scripts.OnClick(shiftChoice)
 
 -- Typing an emote and leaving the box saves it; bad text is put back.
 boxes[2]:SetText("Roar")

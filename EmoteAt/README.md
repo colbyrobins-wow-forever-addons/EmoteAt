@@ -7,12 +7,12 @@ opens around your cursor; click one to perform it at that player.
 the wheel straight away. This works on players in the world, unit frames
 (target, focus, party, raid), the friends list, and chat names.
 
-To change it, open `/ea config`, click the **Shortcut** box, and press what
-you want to hold: Shift, Ctrl, or Alt on its own, any key, a combination such
-as Shift+G, or an extra mouse button. **Default** goes back to Shift and
-**Off** turns the shortcut off. Combinations must match exactly, as in Key
-Bindings, and a key or combination that is already bound to something is
-refused, so holding it never does something else as well. `/ea key` does the
+To change it, open `/ea config` and choose **Shift**, **Ctrl**, **Alt**,
+**Custom**, or **Off**. For Custom, click the **Custom key** box, then press
+any key, a combination such as Shift+G, or an extra mouse button.
+Combinations must match exactly, as in Key Bindings, and a key or
+combination that is already bound to something is refused, so holding it
+never does something else as well. `/ea key` does the
 same from chat (`/ea key ctrl`, `/ea key shift+g`, `/ea key off`).
 
 ## Where the menu entry appears
