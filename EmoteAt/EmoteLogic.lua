@@ -373,6 +373,15 @@ function addon.AddSlot(db)
     return true
 end
 
+-- Moves slot from to position to, shifting the slots between. An emote keeps
+-- its label when it moves.
+function addon.MoveSlot(db, from, to)
+    local emotes = db.emotes
+    if not emotes[from] or not emotes[to] or from == to then return false end
+    table.insert(emotes, to, table.remove(emotes, from))
+    return true
+end
+
 function addon.RemoveLastSlot(db)
     if #db.emotes <= addon.MIN_SLOTS then
         return false, "Emote At: the wheel needs at least " .. addon.MIN_SLOTS .. " slots."
@@ -397,6 +406,7 @@ local HELP = {
     "/ea set <slot> <emote> [label] - change a slot, e.g. /ea set 3 kiss",
     "/ea add <emote> [label] - add a slot (up to " .. addon.MAX_SLOTS .. ")",
     "/ea remove <slot> - remove a slot (at least " .. addon.MIN_SLOTS .. " remain)",
+    "/ea move <slot> up|down|<new slot> - move an emote, e.g. /ea move 5 1",
     "/ea reset - restore the default emotes",
 }
 
@@ -483,6 +493,23 @@ function addon.RunCommand(db, msg, api)
         end
         emotes[#emotes + 1] = {token = token, label = label or addon.DefaultLabel(token)}
         return {("Emote At: added %s as slot %d."):format(emotes[#emotes].label, #emotes)}
+    end
+    if cmd == "move" then
+        local slot = tonumber(words[2])
+        local where = (words[3] or ""):lower()
+        local to = where == "up" and slot and slot - 1 or where == "down" and slot and slot + 1
+            or tonumber(where)
+        local usage = {"Usage: /ea move <slot 1-" .. #emotes .. "> up|down|<new slot>"}
+        if not slot or slot ~= math.floor(slot) or not to or to ~= math.floor(to) then return usage end
+        if not emotes[slot] then return usage end
+        if not emotes[to] then
+            return {("Emote At: slot %d can't move %s."):format(slot, where == "up" and "up" or "down")}
+        end
+        local moved = emotes[slot].label
+        if not addon.MoveSlot(db, slot, to) then
+            return {("Emote At: %s is already slot %d."):format(moved, slot)}
+        end
+        return {("Emote At: %s is now slot %d."):format(moved, to)}
     end
     if cmd == "remove" then
         local slot = tonumber(words[2])

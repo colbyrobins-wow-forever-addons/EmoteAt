@@ -277,6 +277,35 @@ assert(lines[1]:find("^Usage") and db.openKey == "SHIFT", "On is only for /ea sh
 lines = addon.RunCommand(db, "nonsense")
 assert(lines[1]:find("right%-click"), "Unknown commands show help")
 
+-- Moving slots
+db = addon.LoadDB(nil)
+db.emotes[3].label = "Big hug"
+assert(addon.MoveSlot(db, 3, 2) and db.emotes[2].token == "HUG" and db.emotes[3].token == "HELLO",
+    "Moving up swaps with the slot before")
+assert(db.emotes[2].label == "Big hug", "A moved emote keeps its label")
+assert(addon.MoveSlot(db, 2, 3) and db.emotes[3].token == "HUG", "Moving down swaps with the slot after")
+assert(addon.MoveSlot(db, 12, 1) and db.emotes[1].token == "BYE" and db.emotes[2].token == "WAVE"
+    and #db.emotes == 12, "Moving far shifts the slots between")
+assert(not addon.MoveSlot(db, 1, 0) and not addon.MoveSlot(db, 12, 13), "Nothing moves past the ends")
+assert(not addon.MoveSlot(db, 4, 4) and not addon.MoveSlot(db, 99, 1))
+addon.ResetEmotes(db)
+lines = addon.RunCommand(db, "move 5 up")
+assert(db.emotes[4].token == "DANCE" and lines[1] == "Emote At: Dance is now slot 4.")
+lines = addon.RunCommand(db, "move 4 down")
+assert(db.emotes[5].token == "DANCE" and lines[1] == "Emote At: Dance is now slot 5.")
+lines = addon.RunCommand(db, "move 5 1")
+assert(db.emotes[1].token == "DANCE" and db.emotes[2].token == "WAVE")
+lines = addon.RunCommand(db, "move 1 up")
+assert(lines[1]:find("can't move up") and db.emotes[1].token == "DANCE")
+lines = addon.RunCommand(db, "move 12 down")
+assert(lines[1]:find("can't move down"))
+lines = addon.RunCommand(db, "move 3 3")
+assert(lines[1]:find("already slot 3"))
+for _, bad in ipairs({"move", "move x up", "move 3 sideways", "move 20 up", "move 2.5 up"}) do
+    assert(addon.RunCommand(db, bad)[1]:find("^Usage"), bad .. " shows usage")
+end
+addon.ResetEmotes(db)
+
 -- Wheel designs
 assert(#addon.WHEEL_STYLES == 26, "26 designs")
 local seen = {}

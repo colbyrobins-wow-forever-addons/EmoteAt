@@ -294,3 +294,21 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
 - Local checks pass.
 - In game, to test: the arrows line up with the list, step one design at a
   time with the list label and preview following, and wrap at both ends.
+
+## 2026-11-28: move emote slots (unreleased)
+
+- User request (made while asking for a release, which is on hold until
+  this is in): let players reorder the wheel. `MoveSlot(db, from, to)`
+  moves an entry and shifts the ones between; labels move with it.
+  `/ea move <slot> up|down|<new slot>`.
+- Settings: each slot box is 100 px (was 120) with up/down arrows beside
+  it (`UIPanelScrollUpButtonTemplate` / `...DownButtonTemplate`, falling
+  back to plain "^" / "v" buttons). Up is disabled on slot 1, down on the
+  last slot; arrows hide with unused slots. The hint mentions the arrows;
+  the grid moved down 16 px and the window grew to 590.
+- Local checks pass.
+- In game, to test: the arrow buttons draw (scroll-arrow template exists on
+  this client) and fit beside the boxes without overlapping the second
+  column's numbers; moving updates the boxes and the preview; labels set
+  with `/ea set` survive a move.
+- No version change yet.

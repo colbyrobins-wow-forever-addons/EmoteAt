@@ -556,6 +556,23 @@ assert(boxes[2].text_ == "roar", "Escape puts the old emote back")
 boxes[2].scripts.OnEditFocusLost(boxes[2])
 assert(EmoteAtDB.emotes[2].token == "ROAR", "Escape does not save")
 
+-- The arrows beside each box move its emote, and are off at the ends.
+SlashCmdList.EMOTEAT("reset")
+assert(boxes[1].up.enabled == false and boxes[1].down.enabled == true, "Slot 1 can only move down")
+assert(boxes[12].down.enabled == false and boxes[12].up.enabled == true, "The last slot can only move up")
+assert(not boxes[13].up.shown and not boxes[13].down.shown, "No arrows for unused slots")
+boxes[3].up.scripts.OnClick(boxes[3].up)
+assert(EmoteAtDB.emotes[2].token == "HUG" and boxes[2].text_ == "hug" and boxes[3].text_ == "hello",
+    "Up moves an emote one slot earlier")
+boxes[2].down.scripts.OnClick(boxes[2].down)
+assert(EmoteAtDB.emotes[3].token == "HUG" and boxes[3].text_ == "hug", "Down moves it back")
+boxes[1].up.scripts.OnClick(boxes[1].up)
+assert(EmoteAtDB.emotes[1].token == "WAVE", "Slot 1 doesn't move up")
+SlashCmdList.EMOTEAT("move 12 1")
+assert(boxes[1].text_ == "bye", "/ea move updates the window")
+SlashCmdList.EMOTEAT("reset")
+SlashCmdList.EMOTEAT("set 2 roar")   -- as the earlier typing test left it
+
 -- Add, remove, and reset.
 buttons["Add slot"].scripts.OnClick(buttons["Add slot"])
 assert(#EmoteAtDB.emotes == 13 and boxes[13].shown and boxes[13].text_ == "hello")

@@ -70,6 +70,10 @@ function addon.RefreshSettings()
         local entry = db.emotes[i]
         box.number:SetShown(entry ~= nil)
         box:SetShown(entry ~= nil)
+        box.up:SetShown(entry ~= nil)
+        box.down:SetShown(entry ~= nil)
+        box.up:SetEnabled(i > 1)
+        box.down:SetEnabled(i < #db.emotes)
         if entry then box:SetText(entry.token:lower()) end
     end
     addButton:SetEnabled(#db.emotes < addon.MAX_SLOTS)
@@ -180,13 +184,28 @@ local function KeyBox(parent, x, y)
     end)
 end
 
+-- A small up or down arrow button: the game's scroll arrow when it has one,
+-- else a plain button with a caret.
+local function ArrowButton(parent, up, x, y, onClick)
+    local template = up and "UIPanelScrollUpButtonTemplate" or "UIPanelScrollDownButtonTemplate"
+    local ok, button = pcall(CreateFrame, "Button", nil, parent, template)
+    if not ok or not button then
+        button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+        button:SetText(up and "^" or "v")
+    end
+    button:SetSize(18, 16)
+    button:SetPoint("TOPLEFT", x, y)
+    button:SetScript("OnClick", onClick)
+    return button
+end
+
 local function SlotBox(parent, slot, x, y)
     local number = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     number:SetPoint("TOPRIGHT", parent, "TOPLEFT", x - 12, y - 4)
     number:SetText(slot .. ".")
     local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
     box:SetPoint("TOPLEFT", x, y)
-    box:SetSize(120, 20)
+    box:SetSize(100, 20)
     box:SetAutoFocus(false)
     box:SetMaxLetters(24)
     box.number = number
@@ -197,6 +216,15 @@ local function SlotBox(parent, slot, x, y)
     end)
     box:SetScript("OnEditFocusLost", function(self)
         Apply(addon.EditSlot, slot, self:GetText())
+    end)
+    -- Up moves the emote toward slot 1 (earlier on the wheel), down later.
+    box.up = ArrowButton(parent, true, x + 104, y - 2, function()
+        box:ClearFocus()
+        Apply(addon.MoveSlot, slot, slot - 1)
+    end)
+    box.down = ArrowButton(parent, false, x + 122, y - 2, function()
+        box:ClearFocus()
+        Apply(addon.MoveSlot, slot, slot + 1)
     end)
     slotBoxes[slot] = box
 end
@@ -335,7 +363,7 @@ local function CreatePanel(standalone)
     panel = CreateFrame("Frame", "EmoteAtSettings", UIParent,
         standalone and "BasicFrameTemplateWithInset" or nil)
     panel.name = "Emote At"
-    panel:SetSize(568, 574)
+    panel:SetSize(568, 590)
     local top = -16
     if standalone then
         top = -30
@@ -381,8 +409,9 @@ local function CreatePanel(standalone)
 
     Heading(panel, "Wheel emotes", top - 220)
     Hint(panel, "Type an emote name such as wave, hug, or roar, then press Enter. "
-        .. "Slot 1 is at the top of the wheel; the rest go clockwise.", top - 238)
-    local gridTop = top - 274
+        .. "Slot 1 is at the top of the wheel; the rest go clockwise. "
+        .. "The arrows move an emote earlier or later.", top - 238)
+    local gridTop = top - 290
     for slot = 1, addon.MAX_SLOTS do
         local column = slot > ROWS and 1 or 0
         local row = (slot - 1) % ROWS

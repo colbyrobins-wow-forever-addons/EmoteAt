@@ -58,6 +58,7 @@ friend has to be nearby for the emote to name them, as with typing `/wave Name`.
 | `/ea set <slot> <emote> [label]` | Change a slot, e.g. `/ea set 3 kiss Smooch` |
 | `/ea add <emote> [label]` | Add a slot (up to 16) |
 | `/ea remove <slot>` | Remove a slot (at least 4 remain) |
+| `/ea move <slot> up` / `down` / `<new slot>` | Move an emote, e.g. `/ea move 5 1` (also the arrows in `/ea config`) |
 | `/ea reset` | Restore the default emotes |
 
 Emotes are the names you would type after `/`, such as `wave`, `hug`, `bow`,

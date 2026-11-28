@@ -14,6 +14,9 @@
   an extra mouse button (or type `/ea key shift+g`). Keys and combinations already bound to something in
   Key Bindings are refused.
 
+- **Rearrange the wheel.** Arrows beside each emote in the settings window
+  move it earlier or later, or use `/ea move 5 up` or `/ea move 5 1`. Custom
+  labels move with their emotes.
 - **Nine new wheel designs.** Silver, Arcane, Fel, Frost, Ember, Shadow,
   Tiles (square buttons), Compact Gold, and Halo (a backdrop disc behind
   the ring), plus the original Gold. Choose one from a dropdown list in the
