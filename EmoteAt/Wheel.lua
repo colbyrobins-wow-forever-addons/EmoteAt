@@ -1,18 +1,21 @@
 -- The emote wheel: a ring of trimmed buttons around the cursor, with a
 -- pointer to the hovered emote and an open animation. Its look comes from
 -- the chosen design in Styles.lua. Everything is drawn from masked solid
--- textures, so it needs no art files and no atlases that this client might
--- lack.
+-- textures and lines, so it needs no art files and no atlases that this
+-- client might lack.
 --
 -- The same drawing code also makes the small, always-on preview in the
 -- settings window (addon.CreateMiniWheel). Each drawing is a "ring": its
--- frame, buttons, pointer, and backdrop discs.
+-- frame, buttons, pointer, backdrop discs, hub, and line pools.
 local _, addon = ...
 
-local SLOT_GROW = addon.HOVER_GROW   -- extra diameter when hovered
+local SLOT_GROW = addon.HOVER_GROW   -- extra size when hovered
 local POINTER_GAP = 24      -- the pointer starts this far from the middle
 local GROW_SPEED = 8        -- hover animation, full grow per 1/8 second
 local BACKDROP_EDGE = 2     -- edge width of a design's backdrop disc
+local OUTLINE_SEGMENTS = 64 -- line segments in an outline circle
+local WEDGE_STEP = 6        -- radial thickness of each arc in a pie wedge
+local WEDGE_SEGMENT = 8     -- length of each line along a pie wedge's arcs
 
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local WHITE = "Interface\\Buttons\\WHITE8x8"
@@ -57,11 +60,14 @@ local function Disc(frame, layer, sublevel, size)
     return tex
 end
 
--- Round or square, for the design's shape.
-local function Shape(tex, round)
-    if not tex.mask or tex.round == round then return end
-    if round then tex:AddMaskTexture(tex.mask) else tex:RemoveMaskTexture(tex.mask) end
-    tex.round = round
+-- Round, square, or diamond (a square turned 45 degrees).
+local function Shape(tex, shape)
+    local round = shape == "round"
+    if tex.mask and tex.round ~= round then
+        if round then tex:AddMaskTexture(tex.mask) else tex:RemoveMaskTexture(tex.mask) end
+        tex.round = round
+    end
+    if tex.SetRotation then tex:SetRotation(shape == "diamond" and math.pi / 4 or 0) end
 end
 
 -- Soft glow from stacked additive discs, faded in by alpha.
@@ -80,19 +86,92 @@ local function Play(kit)
     if PlaySound and SOUNDKIT and SOUNDKIT[kit] then pcall(PlaySound, SOUNDKIT[kit]) end
 end
 
--- Half a ring's size for the given radius.
+-- The player's class color, or nil when the client can't say.
+local function ClassColor()
+    if not UnitClass then return nil end
+    local ok, _, class = pcall(UnitClass, "player")
+    if not ok or type(class) ~= "string" then return nil end
+    local color
+    if C_ClassColor and C_ClassColor.GetClassColor then
+        local found, value = pcall(C_ClassColor.GetClassColor, class)
+        if found then color = value end
+    end
+    color = color or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class])
+    if type(color) ~= "table" or type(color.r) ~= "number" then return nil end
+    return color.r, color.g, color.b
+end
+
+-- Class Color: the design's colors from the player's class. Other designs,
+-- and Class Color on a client that can't say, are returned as they are.
+local function Resolve(design)
+    if not design.classColor then return design end
+    local r, g, b = ClassColor()
+    if not r then return design end
+    local function Mix(t) return {r + (1 - r) * t, g + (1 - g) * t, b + (1 - b) * t, 1} end
+    local function Dim(t) return {r * t, g * t, b * t, 0.97} end
+    return setmetatable({
+        trim = {Mix(0.35), Dim(0.55)},
+        fill = {Dim(0.22), Dim(0.07)},
+        hover = {Dim(0.42), Dim(0.16)},
+        glow = {r, g, b},
+        hoverText = Mix(0.45),
+        pointer = {r, g, b, 0.75},
+    }, {__index = design})
+end
+
+-- The design to draw: the saved choice, or the default.
+local function CurrentStyle()
+    local id = addon.db and addon.db.wheelStyle
+    local design = addon.STYLE_BY_ID and addon.STYLE_BY_ID[id] or addon.STYLE_DEFAULT
+    return Resolve(design)
+end
+
+-- Half a ring's size for the given radius, outlines included.
 local function Outer(radius)
-    return radius + style.slot / 2 + 16
+    local extra = 16
+    for _, outline in ipairs(style.outlines or {}) do
+        extra = math.max(extra, outline.offset + 6)
+    end
+    return radius + addon.StyleFootprint(style) / 2 + extra
+end
+
+-- A pool of lines on a frame, reused from draw to draw.
+local function NewPool(frame, layer, sublevel)
+    return {frame = frame, layer = layer, sublevel = sublevel, lines = {}, used = 0}
+end
+
+local function TakeLine(pool)
+    pool.used = pool.used + 1
+    local line = pool.lines[pool.used]
+    if not line then
+        line = pool.frame:CreateLine(nil, pool.layer, nil, pool.sublevel)
+        pool.lines[pool.used] = line
+    end
+    line:Show()
+    return line
+end
+
+local function EndPool(pool)
+    for i = pool.used + 1, #pool.lines do pool.lines[i]:Hide() end
+end
+
+local function PlaceLine(line, frame, x1, y1, x2, y2)
+    line:SetStartPoint("CENTER", frame, x1, y1)
+    line:SetEndPoint("CENTER", frame, x2, y2)
 end
 
 local function NewRing(frame)
-    local ring = {frame = frame, buttons = {}}
+    local ring = {frame = frame, buttons = {}, spinners = {}}
     -- Backdrop disc, for designs that have one: an edge under a fill.
     ring.backdropEdge = Disc(frame, "BACKGROUND", 0, 10)
     ring.backdropFill = Disc(frame, "BACKGROUND", 1, 10)
-    -- Pointer from the center to the hovered emote.
+    -- Hub in the middle: trim under fill, above the backdrop and lines.
+    ring.hubTrim = Disc(frame, "BORDER", 5, 10)
+    ring.hubFill = Disc(frame, "BORDER", 6, 10)
     if frame.CreateLine then
-        ring.pointer = frame:CreateLine(nil, "BORDER")
+        ring.wedges = NewPool(frame, "BACKGROUND", 4)    -- pie highlight
+        ring.lines = NewPool(frame, "BORDER", 1)         -- outlines, pie separators
+        ring.pointer = frame:CreateLine(nil, "BORDER", nil, 2)
         if ring.pointer then
             ring.pointer:SetThickness(2)
             ring.pointer:Hide()
@@ -101,19 +180,55 @@ local function NewRing(frame)
     return ring
 end
 
--- Sizes a button for its hover amount (0 at rest, 1 fully hovered).
-local function Layout(button)
+-- Sizes a button for its hover amount (0 at rest, 1 fully hovered). pulse
+-- scales the glow (1 when steady).
+local function Layout(button, pulse)
     local t = button.grow
     local size = style.slot + SLOT_GROW * t
     button.trim:SetSize(size, size)
     button.fill:SetSize(size - style.ring * 2, size - style.ring * 2)
     for _, tex in ipairs(button.glow) do
         tex:SetSize(size + tex.extra, size + tex.extra)
-        tex:SetAlpha(tex.strength * style.glowStrength * t)
+        tex:SetAlpha(tex.strength * style.glowStrength * t * (pulse or 1))
     end
 end
 
+-- A pie's band: the inner and outer radius its wedges fill.
+local function PieBounds(radius)
+    local half = style.slot / 2
+    return math.max(radius - half - 6, 20), radius + half + (style.backdrop and style.backdrop.pad or 6)
+end
+
+-- Fills the wedge of slot index (of count) with arcs of short lines, or
+-- clears it when index is nil.
+local function DrawWedge(ring, index, count, radius)
+    local pool = ring.wedges
+    if not pool then return end
+    pool.used = 0
+    if index and style.pie then
+        local inner, outer = PieBounds(radius)
+        local step = 2 * math.pi / count
+        local center = math.pi / 2 - (index - 1) * step
+        local from, to = center - step / 2 + 0.02, center + step / 2 - 0.02
+        local c = style.pie.highlight
+        for r = inner + WEDGE_STEP / 2, outer, WEDGE_STEP do
+            local pieces = math.max(1, math.ceil((to - from) * r / WEDGE_SEGMENT))
+            for k = 0, pieces - 1 do
+                local a1 = from + (to - from) * k / pieces
+                local a2 = from + (to - from) * (k + 1) / pieces
+                local line = TakeLine(pool)
+                line:SetColorTexture(c[1], c[2], c[3], c[4] or 0.3)
+                line:SetThickness(WEDGE_STEP)
+                PlaceLine(line, ring.frame, r * math.cos(a1), r * math.sin(a1),
+                    r * math.cos(a2), r * math.sin(a2))
+            end
+        end
+    end
+    EndPool(pool)
+end
+
 local function PointAt(ring, button)
+    DrawWedge(ring, button and button.index, ring.count, ring.radius)
     local pointer = ring.pointer
     if not pointer then return end
     if not button or not style.pointer then
@@ -123,9 +238,8 @@ local function PointAt(ring, button)
     local x, y = button.x, button.y
     local length = math.sqrt(x * x + y * y)
     local ux, uy = x / length, y / length
-    local from, to = POINTER_GAP, length - (style.slot + SLOT_GROW) / 2 - 4
-    pointer:SetStartPoint("CENTER", ring.frame, ux * from, uy * from)
-    pointer:SetEndPoint("CENTER", ring.frame, ux * to, uy * to)
+    local from, to = POINTER_GAP, length - (addon.StyleFootprint(style) + SLOT_GROW) / 2 - 4
+    PlaceLine(pointer, ring.frame, ux * from, uy * from, ux * to, uy * to)
     pointer:Show()
 end
 
@@ -162,18 +276,24 @@ local function OnButtonClick(button, mouseButton)
     if entry then addon.PerformEmote(entry.token, target) end
 end
 
--- Draws a button in the current design.
+-- Draws a button in the current design. Pie designs show the label alone.
 local function StyleButton(button)
-    local round = style.shape ~= "square"
-    button:SetSize(style.slot + SLOT_GROW, style.slot + SLOT_GROW)
-    Shape(button.trim, round)
-    Shape(button.fill, round)
+    local footprint = addon.StyleFootprint(style)
+    button:SetSize(footprint + SLOT_GROW, footprint + SLOT_GROW)
+    local plain = style.pie ~= nil
+    button.trim:SetShown(not plain)
+    button.fill:SetShown(not plain)
+    Shape(button.trim, style.shape)
+    Shape(button.fill, style.shape)
     Paint(button.trim, style.trim[1], style.trim[2])
     for _, tex in ipairs(button.glow) do
-        Shape(tex, round)
+        Shape(tex, style.shape)
         tex:SetVertexColor(style.glow[1], style.glow[2], style.glow[3], 1)
     end
-    button.text:SetWidth(style.slot - 4)
+    local font = _G[style.font]
+    if font then button.text:SetFontObject(font) end
+    if style.shadow then button.text:SetShadowOffset(1, -1) else button.text:SetShadowOffset(0, 0) end
+    button.text:SetWidth(footprint - 4)
 end
 
 -- Button i of a ring. Buttons of the main wheel are clickable; the
@@ -187,8 +307,8 @@ local function GetButton(ring, i)
     button.fill = Disc(button, "ARTWORK", 0, style.slot - style.ring * 2)
     button.text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     button.text:SetPoint("CENTER")
-    button.text:SetShadowOffset(1, -1)
     button.grow = 0
+    button.index = i
     if ring == main then
         button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         button:SetScript("OnEnter", OnButtonEnter)
@@ -201,31 +321,101 @@ local function GetButton(ring, i)
     return button
 end
 
+-- Places an outline circle of radius r on the ring's lines, starting at
+-- line first and turned by phase radians.
+local function PlaceOutline(ring, spec, r, first, phase)
+    local step = 2 * math.pi / OUTLINE_SEGMENTS
+    local index = first
+    for k = 0, OUTLINE_SEGMENTS - 1 do
+        if not spec.dashed or k % 2 == 0 then
+            local a1, a2 = phase + k * step, phase + (k + 1) * step
+            PlaceLine(ring.lines.lines[index], ring.frame,
+                r * math.cos(a1), r * math.sin(a1), r * math.cos(a2), r * math.sin(a2))
+            index = index + 1
+        end
+    end
+end
+
+-- Outline circles and pie separators.
+local function DrawLines(ring, radius, count)
+    local pool = ring.lines
+    ring.spinners = {}
+    if not pool then return end
+    pool.used = 0
+    local edge = radius + addon.StyleFootprint(style) / 2
+    for _, spec in ipairs(style.outlines or {}) do
+        local first = pool.used + 1
+        local c = spec.color
+        for k = 0, OUTLINE_SEGMENTS - 1 do
+            if not spec.dashed or k % 2 == 0 then
+                local line = TakeLine(pool)
+                line:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+                line:SetThickness(spec.thickness or 1)
+            end
+        end
+        local r = edge + spec.offset
+        PlaceOutline(ring, spec, r, first, 0)
+        if spec.spin then
+            ring.spinners[#ring.spinners + 1] = {spec = spec, r = r, first = first, phase = 0}
+        end
+    end
+    if style.pie then
+        local inner, outer = PieBounds(radius)
+        local step = 2 * math.pi / count
+        local c = style.pie.separator
+        for i = 1, count do
+            local a = math.pi / 2 - (i - 1) * step + step / 2
+            local line = TakeLine(pool)
+            line:SetColorTexture(c[1], c[2], c[3], c[4] or 0.5)
+            line:SetThickness(1)
+            PlaceLine(line, ring.frame, inner * math.cos(a), inner * math.sin(a),
+                outer * math.cos(a), outer * math.sin(a))
+        end
+    end
+    EndPool(pool)
+end
+
 -- Draws a ring for the emote list in the current design. Returns its
 -- radius. hoverFirst shows slot 1 hovered (for the preview).
 local function DrawRing(ring, emotes, hoverFirst)
     local count = #emotes
-    local radius = addon.RingRadius(style.radius, style.slot, count)
+    local radius = addon.RingRadius(style.radius, addon.StyleFootprint(style), count)
+    ring.count, ring.radius = count, radius
     local outer = Outer(radius)
     ring.frame:SetSize(outer * 2, outer * 2)
 
     local backdrop = style.backdrop
     if backdrop then
-        local size = (radius + style.slot / 2 + 10) * 2
+        local size = (radius + addon.StyleFootprint(style) / 2 + (backdrop.pad or 10)) * 2
         ring.backdropEdge:SetSize(size, size)
         ring.backdropFill:SetSize(size - BACKDROP_EDGE * 2, size - BACKDROP_EDGE * 2)
         Flat(ring.backdropEdge, backdrop.edge)
         Flat(ring.backdropFill, backdrop.fill)
-        ring.backdropEdge:Show()
-        ring.backdropFill:Show()
-    else
-        ring.backdropEdge:Hide()
-        ring.backdropFill:Hide()
     end
+    ring.backdropEdge:SetShown(backdrop ~= nil)
+    ring.backdropFill:SetShown(backdrop ~= nil)
+
+    local hub = style.hub
+    if hub then
+        local size = hub.size == "inner" and 2 * PieBounds(radius) or hub.size
+        ring.hubTrim:SetSize(size, size)
+        ring.hubFill:SetSize(size - style.ring * 2, size - style.ring * 2)
+        if style.pie then
+            Flat(ring.hubTrim, backdrop and backdrop.edge or style.trim[1])
+            Flat(ring.hubFill, {0.02, 0.02, 0.02, 0.92})
+        else
+            Paint(ring.hubTrim, style.trim[1], style.trim[2])
+            Paint(ring.hubFill, style.fill[1], style.fill[2])
+        end
+    end
+    ring.hubTrim:SetShown(hub ~= nil)
+    ring.hubFill:SetShown(hub ~= nil)
+
     if ring.pointer and style.pointer then
         local c = style.pointer
         ring.pointer:SetColorTexture(c[1], c[2], c[3], c[4] or 0.7)
     end
+    DrawLines(ring, radius, count)
 
     for i, entry in ipairs(emotes) do
         local button = GetButton(ring, i)
@@ -245,14 +435,27 @@ local function DrawRing(ring, emotes, hoverFirst)
     return radius
 end
 
--- Eases each button's hover glow and size toward its goal.
+-- Eases each button's hover glow and size toward its goal, pulses the
+-- hovered glow, and turns spinning outlines.
 local function OnUpdate(_, elapsed)
+    wheel.clock = (wheel.clock or 0) + elapsed
+    local pulse = 1
+    if style.pulse then
+        pulse = 0.7 + 0.3 * math.sin(wheel.clock * style.pulse * 2 * math.pi)
+    end
     for _, button in ipairs(main.buttons) do
-        local goal = (wheel.hovered == button) and 1 or 0
+        local hovered = wheel.hovered == button
+        local goal = hovered and 1 or 0
         if button.grow ~= goal then
             button.grow = addon.Approach(button.grow, goal, elapsed, GROW_SPEED)
-            Layout(button)
+            Layout(button, hovered and pulse or 1)
+        elseif hovered and style.pulse then
+            Layout(button, pulse)
         end
+    end
+    for _, spinner in ipairs(main.spinners) do
+        spinner.phase = spinner.phase + math.rad(spinner.spec.spin) * elapsed
+        PlaceOutline(main, spinner.spec, spinner.r, spinner.first, spinner.phase)
     end
 end
 
@@ -317,18 +520,13 @@ function addon.IsWheelShown()
     return wheel ~= nil and wheel:IsShown()
 end
 
--- The design the wheel draws: the saved choice, or the default.
-local function CurrentStyle()
-    local id = addon.db and addon.db.wheelStyle
-    return addon.STYLE_BY_ID and addon.STYLE_BY_ID[id] or addon.STYLE_DEFAULT
-end
-
 -- Opens the wheel around the cursor for target ({name =, unit =} or nil).
 function addon.ShowWheel(emotes, target)
     if not wheel then Build() end
     style = CurrentStyle()
     wheel.target = target
     wheel.hovered = nil
+    wheel.clock = 0
     local radius = DrawRing(main, emotes, false)
     for i, entry in ipairs(emotes) do main.buttons[i].entry = entry end
 

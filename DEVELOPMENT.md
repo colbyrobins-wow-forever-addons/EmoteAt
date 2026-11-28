@@ -253,3 +253,34 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
 - Local checks pass.
 - In game, to test: the box's position next to the design dropdown, not
   clipped by the options area.
+
+## 2026-11-28: sixteen more designs (unreleased)
+
+- User request: implement every suggested design and feature. 26 designs
+  in `Styles.lua`, grouped (`STYLE_GROUPS`: Originals, Classic WoW, Other
+  genres). All original color and shape choices; no game art.
+- New style fields and drawing in `Wheel.lua`:
+  - `shape = "diamond"`: square textures with `SetRotation(pi/4)`;
+    `StyleFootprint` (slot x sqrt 2) spaces the ring and sizes the frame.
+  - `hub`: center disc in trim/fill colors (`"inner"` fills a pie's middle).
+  - `outlines`: circles of 64 line segments, optionally dashed and spinning
+    (`spin` deg/s, moved in OnUpdate on the main wheel; the preview is still).
+  - `pulse`: hovered glow alpha oscillates.
+  - `pie`: backdrop plate, radial separator lines, label-only buttons, and a
+    hovered wedge filled with arcs of short thick lines (an approximation;
+    the client has no wedge shape).
+  - `classColor`: trim/fill/glow/pointer derived from `UnitClass("player")`
+    via `C_ClassColor.GetClassColor` or `RAID_CLASS_COLORS`; falls back to
+    the gold defaults if neither works.
+  - `font`, `shadow`: label font object and shadow per design.
+- Dropdown: group headings (`CreateTitle` / classic `isTitle`) and scroll
+  mode for the longer list.
+- Local checks pass. Tests cover sizes with outlines and footprints,
+  diamond rotation, pie separators and wedge, spinning outlines, pulse,
+  class color and its fallback, and dropdown headings.
+- In game, to test: every design in the list, especially Diamond (rotation
+  with no mask), Pie Menu (wedge looks clean, separators line up), Sci-fi
+  HUD and Steampunk (spinning dashes, frame rate), Class Color on two
+  classes, Parchment/Comic/Minimal Flat dark text readable, fonts on
+  Retro Pixel and Comic fit inside buttons, and the dropdown's headings and
+  scrolling.

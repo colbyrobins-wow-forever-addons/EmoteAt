@@ -2,6 +2,7 @@
 -- clicking an emote, and /ea.
 
 local fontStrings = {}
+local wheelLines = {}   -- lines drawn on the wheel: outlines, separators, wedges, pointer
 
 local function NewObject()
     local obj = {scripts = {}, shown = false, points = {}}
@@ -33,7 +34,18 @@ local function NewObject()
         group.Play = function(self) self.played = (rawget(self, "played") or 0) + 1 end
         return group
     end
-    obj.CreateLine = function() return NewObject() end
+    obj.CreateLine = function(self)
+        local line = NewObject()
+        if rawget(self, "name") == "EmoteAtFrame" then wheelLines[#wheelLines + 1] = line end
+        line.SetStartPoint = function(self, _, _, x, y) self.from = {x, y} end
+        line.SetEndPoint = function(self, _, _, x, y) self.to = {x, y} end
+        line.SetColorTexture = function(self, r, g, b, a) self.rgba = {r, g, b, a} end
+        line.SetThickness = function(self, t) self.thickness = t end
+        return line
+    end
+    obj.SetRotation = function(self, angle) self.rotation = angle end
+    obj.SetVertexColor = function(self, r, g, b, a) self.vertex = {r, g, b, a} end
+    obj.SetAlpha = function(self, alpha) self.alpha = alpha end
     obj.SetTextColor = function(self, r, g, b) self.color = {r, g, b} end
     obj.SetSize = function(self, w, h) self.w, self.h = w, h end
     obj.CreateFontString = function()
@@ -52,8 +64,14 @@ CreateFrame = function(kind, name, _, template)
     if kind == "DropdownButton" then
         f.SetupMenu = function(self, generator) self.generator = generator end
         f.GenerateMenu = function(self)
-            local root = {radios = {}}
+            local root = {radios = {}, titles = {}, order = {}}
+            function root:SetScrollMode(height) self.scroll = height end
+            function root:CreateTitle(text)
+                self.titles[#self.titles + 1] = text
+                self.order[#self.order + 1] = "# " .. text
+            end
             function root:CreateRadio(text, isSelected, onSelect)
+                self.order[#self.order + 1] = text
                 self.radios[#self.radios + 1] = {text = text, isSelected = isSelected, onSelect = onSelect}
             end
             self.generator(self, root)
@@ -568,6 +586,11 @@ end
 assert(designList and designList.template == "WowStyle1DropdownTemplate", "Designs are a dropdown list")
 assert(designList.text_ == "Gold", "The dropdown shows the current design")
 assert(#designList.menu.radios == #addon.WHEEL_STYLES, "Every design is in the list")
+assert(#designList.menu.titles == 3 and designList.menu.titles[2] == "Classic WoW",
+    "Designs are grouped under headings")
+assert(designList.menu.order[1] == "# Originals" and designList.menu.order[12] == "# Classic WoW",
+    "Each heading comes before its designs")
+assert(designList.menu.scroll, "The long list scrolls")
 for i, style in ipairs(addon.WHEEL_STYLES) do
     assert(designList.menu.radios[i].text == style.name, "Listed in order: " .. style.name)
 end
@@ -575,18 +598,79 @@ for _, style in ipairs(addon.WHEEL_STYLES) do
     EmoteAtDB.wheelStyle = style.id
     addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
     assert(addon.IsWheelShown(), style.id .. " opens")
-    local radius = addon.RingRadius(style.radius, style.slot, #EmoteAtDB.emotes)
-    assert(wheel.w == 2 * (radius + style.slot / 2 + 16), style.id .. " wheel size")
+    local footprint = addon.StyleFootprint(style)
+    local radius = addon.RingRadius(style.radius, footprint, #EmoteAtDB.emotes)
+    local extra = 16
+    for _, outline in ipairs(style.outlines or {}) do extra = math.max(extra, outline.offset + 6) end
+    assert(wheel.w == 2 * (radius + footprint / 2 + extra), style.id .. " wheel size, outlines included")
     local first = slotButtons[1]
-    assert(first.w == style.slot + 6, style.id .. " button size")
+    assert(first.w == footprint + 6, style.id .. " button size")
     local x, y = addon.SlotOffset(1, #EmoteAtDB.emotes, radius)
     assert(first.x == x and first.y == y, style.id .. " ring radius")
-    assert(rawget(first.trim, "round") == (style.shape ~= "square"), style.id .. " shape")
+    assert(rawget(first.trim, "round") == (style.shape == "round"), style.id .. " shape")
+    assert(first.trim.rotation == (style.shape == "diamond" and math.pi / 4 or 0), style.id .. " rotation")
+    assert(first.trim.shown == (style.pie == nil), style.id .. " pie buttons are labels only")
     first.scripts.OnEnter(first)
     assert(first.text.color[1] == style.hoverText[1], style.id .. " hover text color")
     first.scripts.OnLeave(first)
     addon.HideWheel()
 end
+-- The wheel's lines that are showing.
+local function WheelLines()
+    local list = {}
+    for _, line in ipairs(wheelLines) do if line.shown then list[#list + 1] = line end end
+    return list
+end
+-- Pie: separators between slots, and a wedge filled on hover.
+EmoteAtDB.wheelStyle = "pie"
+addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
+assert(#WheelLines() == #EmoteAtDB.emotes, "A separator between each pair of slots")
+slotButtons[1].scripts.OnEnter(slotButtons[1])
+local withWedge = #WheelLines()
+assert(withWedge > #EmoteAtDB.emotes + 10, "Hovering fills that slot's wedge")
+slotButtons[1].scripts.OnLeave(slotButtons[1])
+assert(#WheelLines() == #EmoteAtDB.emotes, "Leaving clears the wedge")
+addon.HideWheel()
+-- Spinning outlines turn as time passes.
+EmoteAtDB.wheelStyle = "scifi"
+addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
+local spinning = WheelLines()
+assert(#spinning == 64 + 32, "A solid outline and a dashed one")
+local before = {}
+for i, line in ipairs(spinning) do before[i] = line.from[1] .. "," .. line.from[2] end
+wheel.scripts.OnUpdate(wheel, 1)
+local moved = 0
+for i, line in ipairs(spinning) do
+    if line.from[1] .. "," .. line.from[2] ~= before[i] then moved = moved + 1 end
+end
+assert(moved == 32, "The dashed outline spins; the solid one stays put")
+-- Pulse: the hovered glow brightens and dims.
+slotButtons[1].scripts.OnEnter(slotButtons[1])
+wheel.scripts.OnUpdate(wheel, 1)
+local glow = slotButtons[1].glow[3]
+local samples = {}
+for _ = 1, 6 do
+    wheel.scripts.OnUpdate(wheel, 0.09)
+    samples[#samples + 1] = glow.alpha
+end
+local low, high = math.min(unpack(samples)), math.max(unpack(samples))
+assert(high - low > 0.02, "The hovered glow pulses")
+addon.HideWheel()
+-- Class Color takes the player's class color, and falls back without one.
+EmoteAtDB.wheelStyle = "classcolor"
+UnitClass = function() return "Mage", "MAGE" end
+RAID_CLASS_COLORS = {MAGE = {r = 0.25, g = 0.78, b = 0.92}}
+addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
+slotButtons[1].scripts.OnEnter(slotButtons[1])
+local c = slotButtons[1].glow[1].vertex
+assert(c and c[1] == 0.25 and c[3] == 0.92, "Class Color glows in the class color")
+addon.HideWheel()
+UnitClass = function() error("no class") end
+addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
+assert(addon.IsWheelShown(), "Class Color still draws when the class can't be read")
+addon.HideWheel()
+UnitClass, RAID_CLASS_COLORS = nil, nil
+EmoteAtDB.wheelStyle = "gold"
 EmoteAtDB.wheelStyle = "gold"
 -- Arrows step through designs; the name follows.
 -- Picking from the list saves the design and shows it.

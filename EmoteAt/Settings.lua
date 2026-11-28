@@ -210,7 +210,8 @@ local function Button(parent, text, x, y, onClick)
     return button
 end
 
--- A dropdown list of choices, each {key =, name =}. Uses the modern menu
+-- A dropdown list of choices, each {key =, name =} or a heading {title =}.
+-- Uses the modern menu
 -- dropdown when the client has it, then the classic UIDropDownMenu, and
 -- finally a button that cycles through the choices (right-click goes back).
 -- The same approach EverXP uses on this client. selected() returns the
@@ -228,9 +229,14 @@ local function Dropdown(parent, x, y, width, choices, selected, select)
             control:SetPoint("TOPLEFT", x, y)
             control:SetWidth(width)
             control:SetupMenu(function(_, root)
+                if root.SetScrollMode then root:SetScrollMode(360) end
                 for _, choice in ipairs(choices) do
-                    root:CreateRadio(choice.name, function() return selected() == choice.key end,
-                        function() select(choice.key) end)
+                    if choice.title then
+                        if root.CreateTitle then root:CreateTitle(choice.title) end
+                    else
+                        root:CreateRadio(choice.name, function() return selected() == choice.key end,
+                            function() select(choice.key) end)
+                    end
                 end
             end)
             control.update = function() control:GenerateMenu() end
@@ -245,9 +251,13 @@ local function Dropdown(parent, x, y, width, choices, selected, select)
         UIDropDownMenu_Initialize(control, function(_, level)
             for _, choice in ipairs(choices) do
                 local info = UIDropDownMenu_CreateInfo and UIDropDownMenu_CreateInfo() or {}
-                info.text, info.value = choice.name, choice.key
-                info.checked = selected() == choice.key
-                info.func = function() select(choice.key) end
+                if choice.title then
+                    info.text, info.isTitle, info.notCheckable = choice.title, true, true
+                else
+                    info.text, info.value = choice.name, choice.key
+                    info.checked = selected() == choice.key
+                    info.func = function() select(choice.key) end
+                end
                 UIDropDownMenu_AddButton(info, level)
             end
         end)
@@ -260,13 +270,17 @@ local function Dropdown(parent, x, y, width, choices, selected, select)
     control:SetPoint("TOPLEFT", x, y)
     control:SetSize(width, 24)
     control:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local picks = {}
+    for _, choice in ipairs(choices) do
+        if choice.key then picks[#picks + 1] = choice end
+    end
     control:SetScript("OnClick", function(_, button)
         local index = 1
-        for i, choice in ipairs(choices) do
+        for i, choice in ipairs(picks) do
             if choice.key == selected() then index = i end
         end
-        index = (index - 1 + (button == "RightButton" and -1 or 1)) % #choices + 1
-        select(choices[index].key)
+        index = (index - 1 + (button == "RightButton" and -1 or 1)) % #picks + 1
+        select(picks[index].key)
     end)
     control.update = function() control:SetText(NameOf(selected())) end
     return control
@@ -301,10 +315,16 @@ local function PreviewBox(parent, x, y)
     return box
 end
 
+-- The designs, under a heading for each group.
 local function StyleChoices()
     local choices = {}
-    for _, style in ipairs(addon.WHEEL_STYLES) do
-        choices[#choices + 1] = {key = style.id, name = style.name}
+    for _, group in ipairs(addon.STYLE_GROUPS) do
+        choices[#choices + 1] = {title = group}
+        for _, style in ipairs(addon.WHEEL_STYLES) do
+            if style.group == group then
+                choices[#choices + 1] = {key = style.id, name = style.name}
+            end
+        end
     end
     return choices
 end

@@ -278,7 +278,7 @@ lines = addon.RunCommand(db, "nonsense")
 assert(lines[1]:find("right%-click"), "Unknown commands show help")
 
 -- Wheel designs
-assert(#addon.WHEEL_STYLES >= 6 and #addon.WHEEL_STYLES <= 11, "Five to ten new designs plus Gold")
+assert(#addon.WHEEL_STYLES == 26, "26 designs")
 local seen = {}
 for _, style in ipairs(addon.WHEEL_STYLES) do
     assert(not seen[style.id], "Design ids are unique: " .. style.id)
@@ -286,15 +286,25 @@ for _, style in ipairs(addon.WHEEL_STYLES) do
     assert(type(style.name) == "string" and style.name ~= "")
     assert(style.radius > 0 and style.slot > 0 and style.ring >= 1, style.id .. " has sizes")
     assert(#style.trim == 2 and #style.fill == 2 and #style.hover == 2, style.id .. " has gradients")
-    assert(style.shape == "round" or style.shape == "square")
+    assert(style.shape == "round" or style.shape == "square" or style.shape == "diamond")
+    local inGroup = false
+    for _, group in ipairs(addon.STYLE_GROUPS) do inGroup = inGroup or style.group == group end
+    assert(inGroup, style.id .. " is listed under a heading")
+    for _, outline in ipairs(style.outlines or {}) do
+        assert(outline.offset > 0 and #outline.color >= 3, style.id .. " outline")
+    end
+    if style.pie then assert(style.pie.separator and style.pie.highlight, style.id .. " pie colors") end
     -- Neighboring buttons never overlap, even hovered, for any slot count.
     for n = addon.MIN_SLOTS, addon.MAX_SLOTS do
-        local radius = addon.RingRadius(style.radius, style.slot, n)
+        local footprint = addon.StyleFootprint(style)
+        local radius = addon.RingRadius(style.radius, footprint, n)
         local gap = 2 * radius * math.sin(math.pi / n)
-        assert(gap >= style.slot + addon.HOVER_GROW / 2 - 1e-9, style.id .. " fits " .. n .. " slots")
+        assert(gap >= footprint + addon.HOVER_GROW / 2 - 1e-9, style.id .. " fits " .. n .. " slots")
         assert(radius >= style.radius, "The ring only ever widens")
     end
 end
+assert(addon.StyleFootprint(addon.STYLE_BY_ID.diamond) > addon.STYLE_BY_ID.diamond.slot,
+    "A diamond's corners take more room than its side")
 -- The accepted 12-slot gold wheel keeps its size.
 assert(addon.RingRadius(108, 52, 12) == 108, "Gold with 12 slots is unchanged")
 assert(addon.RingRadius(108, 52, 16) > 108, "Gold with 16 slots widens")

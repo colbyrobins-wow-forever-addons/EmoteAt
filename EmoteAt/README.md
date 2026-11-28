@@ -28,8 +28,15 @@ appears on your own menu.
 - **Right-click**, press **Escape**, or click outside the wheel to close it.
 - Hover an emote to highlight it.
 
-**Wheel designs:** Gold (the default), Silver, Arcane, Fel, Frost, Ember,
-Shadow, Tiles, Compact Gold, and Halo. Pick one from the dropdown list in
+**Wheel designs:** 26 in three groups.
+
+- Originals: Gold (the default), Silver, Arcane, Fel, Frost, Ember, Shadow,
+  Tiles, Compact Gold, Halo.
+- Classic WoW: Parchment, Stone & Iron, Alliance, Horde, Class Color (your
+  character's class color), Epic, Legendary.
+- Other genres: Sci-fi HUD, Neon, Retro Pixel, Diamond, Minimal Flat,
+  Comic, Steampunk, Runic, Pie Menu.
+ Pick one from the dropdown list in
 `/ea config`; a small preview beside it shows the wheel as you change
 settings, or use `/ea style` to list them and
 `/ea style frost` to choose one. With many slots the ring widens so the

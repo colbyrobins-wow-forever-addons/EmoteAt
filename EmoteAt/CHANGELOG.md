@@ -19,6 +19,12 @@
   the ring), plus the original Gold. Choose one from a dropdown list in the
   settings window, where a small live preview shows the wheel as you change
   settings, or with `/ea style`.
+- **Sixteen more designs**, grouped in the dropdown: Classic WoW
+  (Parchment, Stone & Iron, Alliance, Horde, Class Color, Epic, Legendary)
+  and Other genres (Sci-fi HUD, Neon, Retro Pixel, Diamond, Minimal Flat,
+  Comic, Steampunk, Runic, Pie Menu). New touches some designs use: a
+  center hub, outline rings (some spinning), a pulsing hover glow, diamond
+  buttons, and a pie layout with a highlighted wedge.
 - **Fixed:** with 13 to 16 slots the wheel's buttons overlapped. The ring
   now widens as needed; the default 12-slot wheel is unchanged.
 
