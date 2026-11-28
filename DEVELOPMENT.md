@@ -242,3 +242,14 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
   options area (not clipped or overlapping); it changes as you pick
   designs in the dropdown and edit slots; it never takes clicks; the
   full-size Preview still works.
+
+## 2026-11-28: Preview button removed (unreleased)
+
+- User request: the always-on preview box makes the Preview button
+  unnecessary. Removed the button and the wheel's full-size preview mode
+  (`ShowWheel` no longer takes options). The box now sits at a fixed spot
+  in the right-hand column (x 372), centered on the design row, clear of
+  the left-hand controls. Window width 580 -> 568.
+- Local checks pass.
+- In game, to test: the box's position next to the design dropdown, not
+  clipped by the options area.

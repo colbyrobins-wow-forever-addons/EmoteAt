@@ -11,7 +11,7 @@ local registered = false
 local slotBoxes = {}
 local keyButtons = {}
 local addButton, removeButton, keyBox, keyNote, styleDropdown, miniWheel
-local PREVIEW_SIZE = 180     -- the always-on preview box, right of the Preview button
+local PREVIEW_SIZE = 180     -- the always-on preview box, in the right-hand column
 
 -- Shortcut choices in one row, with each one's x position. Custom uses the
 -- key box below them.
@@ -274,10 +274,10 @@ end
 
 -- A dark box with a thin edge, holding a small picture of the wheel that
 -- redraws whenever a setting changes.
-local function PreviewBox(parent, anchor)
+local function PreviewBox(parent, x, y)
     local box = CreateFrame("Frame", nil, parent)
     box:SetSize(PREVIEW_SIZE, PREVIEW_SIZE)
-    box:SetPoint("LEFT", anchor, "RIGHT", 16, 0)
+    box:SetPoint("TOPLEFT", x, y)
     local back = box:CreateTexture(nil, "BACKGROUND")
     back:SetAllPoints()
     back:SetColorTexture(0, 0, 0, 0.45)
@@ -315,7 +315,7 @@ local function CreatePanel(standalone)
     panel = CreateFrame("Frame", "EmoteAtSettings", UIParent,
         standalone and "BasicFrameTemplateWithInset" or nil)
     panel.name = "Emote At"
-    panel:SetSize(580, 574)
+    panel:SetSize(568, 574)
     local top = -16
     if standalone then
         top = -30
@@ -352,10 +352,8 @@ local function CreatePanel(standalone)
     styleDropdown = Dropdown(panel, 16, top - 182, 200, StyleChoices(),
         function() return addon.db and addon.db.wheelStyle end,
         function(id) Apply(addon.SetStyle, id) end)
-    local previewButton = Button(panel, "Preview", 236, top - 183, function()
-        if addon.db then addon.ShowWheel(addon.db.emotes, nil, {preview = true}) end
-    end)
-    PreviewBox(panel, previewButton)
+    -- Right of everything else, centered on the design row.
+    PreviewBox(panel, 372, top - 194 + PREVIEW_SIZE / 2)
 
     Heading(panel, "Wheel emotes", top - 220)
     Hint(panel, "Type an emote name such as wave, hug, or roar, then press Enter. "

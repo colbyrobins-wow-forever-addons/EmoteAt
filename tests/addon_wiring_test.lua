@@ -598,21 +598,11 @@ assert(designList.menu.radios[5].isSelected() and not designList.menu.radios[1].
 assert(not addon.IsWheelShown(), "Choosing a design closes an open wheel")
 designList.menu.radios[#addon.WHEEL_STYLES].onSelect()
 assert(EmoteAtDB.wheelStyle == addon.WHEEL_STYLES[#addon.WHEEL_STYLES].id)
--- Preview opens the wheel in the middle of the screen; clicking an emote only closes it.
-local emoteCount = #emotes
-designButtons.Preview.scripts.OnClick(designButtons.Preview)
-assert(addon.IsWheelShown())
-local center = wheel.points[#wheel.points]
-assert(center[4] == 500 and center[5] == 400, "Preview opens in the middle of the screen")
-slotButtons[1].scripts.OnClick(slotButtons[1], "LeftButton")
-assert(not addon.IsWheelShown() and #emotes == emoteCount, "A preview emote is not performed")
-addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
-slotButtons[1].scripts.OnClick(slotButtons[1], "LeftButton")
-assert(#emotes == emoteCount + 1, "After a preview, the real wheel performs emotes again")
+assert(designButtons.Preview == nil, "No Preview button: the preview box is always there")
 SlashCmdList.EMOTEAT("style gold")
 assert(EmoteAtDB.wheelStyle == "gold" and designList.text_ == "Gold", "/ea style updates the dropdown")
 
--- The small preview beside the Preview button: always there, redrawn as
+-- The small preview box: always there, redrawn as
 -- settings change, shows slot 1 hovered, and ignores the mouse.
 local mini
 for _, f in ipairs(frames) do

@@ -159,7 +159,7 @@ local function OnButtonClick(button, mouseButton)
     local entry, target = button.entry, wheel.target
     Play("IG_MAINMENU_OPTION_CHECKBOX_ON")
     addon.HideWheel()
-    if entry and not wheel.preview then addon.PerformEmote(entry.token, target) end
+    if entry then addon.PerformEmote(entry.token, target) end
 end
 
 -- Draws a button in the current design.
@@ -324,26 +324,18 @@ local function CurrentStyle()
 end
 
 -- Opens the wheel around the cursor for target ({name =, unit =} or nil).
--- options.preview opens it in the middle of the screen, where clicking an
--- emote only closes it.
-function addon.ShowWheel(emotes, target, options)
+function addon.ShowWheel(emotes, target)
     if not wheel then Build() end
     style = CurrentStyle()
     wheel.target = target
-    wheel.preview = (options and options.preview) == true
     wheel.hovered = nil
     local radius = DrawRing(main, emotes, false)
     for i, entry in ipairs(emotes) do main.buttons[i].entry = entry end
 
-    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
-    local cx, cy
-    if wheel.preview then
-        cx, cy = width / 2, height / 2
-    else
-        local scale = UIParent:GetEffectiveScale()
-        cx, cy = GetCursorPosition()
-        cx, cy = addon.ClampCenter(cx / scale, cy / scale, Outer(radius), width, height)
-    end
+    local scale = UIParent:GetEffectiveScale()
+    local cx, cy = GetCursorPosition()
+    cx, cy = addon.ClampCenter(cx / scale, cy / scale, Outer(radius),
+        UIParent:GetWidth(), UIParent:GetHeight())
     wheel:ClearAllPoints()
     wheel:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
     catcher:Show()
