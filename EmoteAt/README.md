@@ -29,8 +29,8 @@ appears on your own menu.
 - Hover an emote to highlight it.
 
 **Wheel designs:** Gold (the default), Silver, Arcane, Fel, Frost, Ember,
-Shadow, Tiles, Compact Gold, and Halo. Pick one in `/ea config` with the
-arrows and **Preview** it, or use `/ea style` to list them and
+Shadow, Tiles, Compact Gold, and Halo. Pick one from the dropdown list in
+`/ea config` and **Preview** it, or use `/ea style` to list them and
 `/ea style frost` to choose one. With many slots the ring widens so the
 buttons never overlap.
 

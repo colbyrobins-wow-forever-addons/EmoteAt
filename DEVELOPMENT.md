@@ -211,3 +211,15 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
   Tiles design draws square (mask removal works); Halo's backdrop; Shadow's
   thin trim is visible; 16 slots (`/ea add` x4) no overlap and fits on
   screen; the design survives `/reload`.
+
+## 2026-11-28: design dropdown (unreleased)
+
+- User request: choose the wheel design from a dropdown list instead of
+  < > arrows. `Dropdown()` in `Settings.lua` follows EverXP's approach on
+  this client: `WowStyle1DropdownTemplate` with radio entries when
+  `MenuUtil` exists, else the classic `UIDropDownMenuTemplate`, else a
+  button that cycles (right-click goes back). Preview stays beside it.
+- Local checks pass (tests cover the modern dropdown path).
+- In game, to test: the dropdown opens and lists all ten designs with the
+  current one checked; picking one updates the label; Preview shows it;
+  the dropdown lines up with the Preview button.

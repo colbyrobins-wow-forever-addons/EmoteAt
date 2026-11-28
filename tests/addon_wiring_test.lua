@@ -46,12 +46,28 @@ local function NewObject()
 end
 
 local frames = {}
-CreateFrame = function(kind, name)
+CreateFrame = function(kind, name, _, template)
     local f = NewObject()
-    f.kind, f.name = kind, name
+    f.kind, f.name, f.template = kind, name, template
+    if kind == "DropdownButton" then
+        f.SetupMenu = function(self, generator) self.generator = generator end
+        f.GenerateMenu = function(self)
+            local root = {radios = {}}
+            function root:CreateRadio(text, isSelected, onSelect)
+                self.radios[#self.radios + 1] = {text = text, isSelected = isSelected, onSelect = onSelect}
+            end
+            self.generator(self, root)
+            self.menu = root
+            self.text_ = nil
+            for _, radio in ipairs(root.radios) do
+                if radio.isSelected() then self.text_ = radio.text end
+            end
+        end
+    end
     frames[#frames + 1] = f
     return f
 end
+MenuUtil = {}
 UIParent = NewObject()
 UIParent.GetEffectiveScale = function() return 2 end
 UIParent.GetWidth = function() return 1000 end
@@ -545,11 +561,16 @@ local designButtons = {}
 for _, f in ipairs(frames) do
     if f.kind == "Button" and rawget(f, "text_") then designButtons[f.text_] = f end
 end
-local designName
-for _, text in ipairs(fontStrings) do
-    if (rawget(text, "text_") or ""):find("%(1 of %d+%)") then designName = text end
+local designList
+for _, f in ipairs(frames) do
+    if f.kind == "DropdownButton" then designList = f end
 end
-assert(designName and designName.text_:find("^Gold"), "The window names the current design")
+assert(designList and designList.template == "WowStyle1DropdownTemplate", "Designs are a dropdown list")
+assert(designList.text_ == "Gold", "The dropdown shows the current design")
+assert(#designList.menu.radios == #addon.WHEEL_STYLES, "Every design is in the list")
+for i, style in ipairs(addon.WHEEL_STYLES) do
+    assert(designList.menu.radios[i].text == style.name, "Listed in order: " .. style.name)
+end
 for _, style in ipairs(addon.WHEEL_STYLES) do
     EmoteAtDB.wheelStyle = style.id
     addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
@@ -568,12 +589,15 @@ for _, style in ipairs(addon.WHEEL_STYLES) do
 end
 EmoteAtDB.wheelStyle = "gold"
 -- Arrows step through designs; the name follows.
-designButtons[">"].scripts.OnClick(designButtons[">"])
-assert(EmoteAtDB.wheelStyle == addon.WHEEL_STYLES[2].id
-    and designName.text_:find("^" .. addon.WHEEL_STYLES[2].name))
-designButtons["<"].scripts.OnClick(designButtons["<"])
-designButtons["<"].scripts.OnClick(designButtons["<"])
-assert(EmoteAtDB.wheelStyle == addon.WHEEL_STYLES[#addon.WHEEL_STYLES].id, "Previous wraps around")
+-- Picking from the list saves the design and shows it.
+addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
+designList.menu.radios[5].onSelect()
+assert(EmoteAtDB.wheelStyle == addon.WHEEL_STYLES[5].id and designList.text_ == addon.WHEEL_STYLES[5].name)
+assert(designList.menu.radios[5].isSelected() and not designList.menu.radios[1].isSelected(),
+    "The chosen design is the checked one")
+assert(not addon.IsWheelShown(), "Choosing a design closes an open wheel")
+designList.menu.radios[#addon.WHEEL_STYLES].onSelect()
+assert(EmoteAtDB.wheelStyle == addon.WHEEL_STYLES[#addon.WHEEL_STYLES].id)
 -- Preview opens the wheel in the middle of the screen; clicking an emote only closes it.
 local emoteCount = #emotes
 designButtons.Preview.scripts.OnClick(designButtons.Preview)
@@ -586,7 +610,7 @@ addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
 slotButtons[1].scripts.OnClick(slotButtons[1], "LeftButton")
 assert(#emotes == emoteCount + 1, "After a preview, the real wheel performs emotes again")
 SlashCmdList.EMOTEAT("style gold")
-assert(EmoteAtDB.wheelStyle == "gold" and designName.text_:find("^Gold"), "/ea style updates the window")
+assert(EmoteAtDB.wheelStyle == "gold" and designList.text_ == "Gold", "/ea style updates the dropdown")
 
 -- A DoEmote error is reported instead of breaking the click.
 DoEmote = function() error("blocked") end

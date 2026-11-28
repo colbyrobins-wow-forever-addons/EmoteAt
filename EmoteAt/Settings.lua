@@ -10,7 +10,7 @@ local panel, category
 local registered = false
 local slotBoxes = {}
 local keyButtons = {}
-local addButton, removeButton, keyBox, keyNote, styleName
+local addButton, removeButton, keyBox, keyNote, styleDropdown
 
 -- Shortcut choices in one row, with each one's x position. Custom uses the
 -- key box below them.
@@ -63,8 +63,7 @@ function addon.RefreshSettings()
         keyNote:SetText(note and note[1] or IdleNote(db))
         keyNote:SetTextColor(note and note[2] or 0.8, note and note[3] or 0.8, note and note[4] or 0.8)
     end
-    styleName:SetText(("%s  |cff808080(%d of %d)|r"):format(addon.StyleName(db),
-        addon.StyleIndex(db), #addon.WHEEL_STYLES))
+    styleDropdown.update()
     for i, box in ipairs(slotBoxes) do
         local entry = db.emotes[i]
         box.number:SetShown(entry ~= nil)
@@ -209,6 +208,76 @@ local function Button(parent, text, x, y, onClick)
     return button
 end
 
+-- A dropdown list of choices, each {key =, name =}. Uses the modern menu
+-- dropdown when the client has it, then the classic UIDropDownMenu, and
+-- finally a button that cycles through the choices (right-click goes back).
+-- The same approach EverXP uses on this client. selected() returns the
+-- chosen key; select(key) saves a choice.
+local function Dropdown(parent, x, y, width, choices, selected, select)
+    local function NameOf(key)
+        for _, choice in ipairs(choices) do
+            if choice.key == key then return choice.name end
+        end
+        return ""
+    end
+    if type(MenuUtil) == "table" then
+        local ok, control = pcall(CreateFrame, "DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+        if ok and control and control.SetupMenu then
+            control:SetPoint("TOPLEFT", x, y)
+            control:SetWidth(width)
+            control:SetupMenu(function(_, root)
+                for _, choice in ipairs(choices) do
+                    root:CreateRadio(choice.name, function() return selected() == choice.key end,
+                        function() select(choice.key) end)
+                end
+            end)
+            control.update = function() control:GenerateMenu() end
+            return control
+        end
+    end
+    if type(UIDropDownMenu_Initialize) == "function" and type(UIDropDownMenu_AddButton) == "function" then
+        -- Classic dropdowns look up their parts by global name.
+        local control = CreateFrame("Frame", "EmoteAtStyleDropdown", parent, "UIDropDownMenuTemplate")
+        control:SetPoint("TOPLEFT", x - 16, y + 2)
+        if UIDropDownMenu_SetWidth then UIDropDownMenu_SetWidth(control, width - 20) end
+        UIDropDownMenu_Initialize(control, function(_, level)
+            for _, choice in ipairs(choices) do
+                local info = UIDropDownMenu_CreateInfo and UIDropDownMenu_CreateInfo() or {}
+                info.text, info.value = choice.name, choice.key
+                info.checked = selected() == choice.key
+                info.func = function() select(choice.key) end
+                UIDropDownMenu_AddButton(info, level)
+            end
+        end)
+        control.update = function()
+            if UIDropDownMenu_SetText then UIDropDownMenu_SetText(control, NameOf(selected())) end
+        end
+        return control
+    end
+    local control = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    control:SetPoint("TOPLEFT", x, y)
+    control:SetSize(width, 24)
+    control:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    control:SetScript("OnClick", function(_, button)
+        local index = 1
+        for i, choice in ipairs(choices) do
+            if choice.key == selected() then index = i end
+        end
+        index = (index - 1 + (button == "RightButton" and -1 or 1)) % #choices + 1
+        select(choices[index].key)
+    end)
+    control.update = function() control:SetText(NameOf(selected())) end
+    return control
+end
+
+local function StyleChoices()
+    local choices = {}
+    for _, style in ipairs(addon.WHEEL_STYLES) do
+        choices[#choices + 1] = {key = style.id, name = style.name}
+    end
+    return choices
+end
+
 -- standalone: a movable window of its own, for clients without an AddOns
 -- options list.
 local function CreatePanel(standalone)
@@ -249,15 +318,10 @@ local function CreatePanel(standalone)
     keyNote = Hint(panel, "", top - 126)
 
     Heading(panel, "Wheel design", top - 162)
-    local previous = Button(panel, "<", 16, top - 182, function() Apply(addon.StepStyle, -1) end)
-    previous:SetWidth(28)
-    styleName = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    styleName:SetPoint("LEFT", previous, "RIGHT", 8, 0)
-    styleName:SetWidth(150)
-    styleName:SetJustifyH("CENTER")
-    local nextButton = Button(panel, ">", 210, top - 182, function() Apply(addon.StepStyle, 1) end)
-    nextButton:SetWidth(28)
-    Button(panel, "Preview", 252, top - 182, function()
+    styleDropdown = Dropdown(panel, 16, top - 182, 200, StyleChoices(),
+        function() return addon.db and addon.db.wheelStyle end,
+        function(id) Apply(addon.SetStyle, id) end)
+    Button(panel, "Preview", 236, top - 183, function()
         if addon.db then addon.ShowWheel(addon.db.emotes, nil, {preview = true}) end
     end)
 
