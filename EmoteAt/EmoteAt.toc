@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Emote At
-## Notes: Right-click or Shift + right-click a player or friend to emote at them from a wheel.
+## Notes: Right-click a player or friend, or hold a shortcut key, to emote at them from a wheel. 26 designs; /ea config.
 ## Author: Colby
-## Version: 1.0.0
+## Version: 1.1.0
 ## X-Curse-Project-ID: 1834297
 ## SavedVariables: EmoteAtDB
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 - 2026-11-28
 
 - **Settings window.** `/ea config`, or Options > AddOns > Emote At: pick
   the shortcut key, type the emote for each slot, and add, remove, or reset
@@ -13,7 +13,6 @@
   the Custom key box, and press any key, a combination such as Shift+G, or
   an extra mouse button (or type `/ea key shift+g`). Keys and combinations already bound to something in
   Key Bindings are refused.
-
 - **Rearrange the wheel.** Arrows beside each emote in the settings window
   move it earlier or later, or use `/ea move 5 up` or `/ea move 5 1`. Custom
   labels move with their emotes.
@@ -30,6 +29,7 @@
   buttons, and a pie layout with a highlighted wedge.
 - **Fixed:** with 13 to 16 slots the wheel's buttons overlapped. The ring
   now widens as needed; the default 12-slot wheel is unchanged.
+- **Fixed:** the download no longer includes the unused `assets` folder.
 
 ## 1.0.0 - 2026-11-26
 

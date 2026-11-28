@@ -312,3 +312,18 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
   column's numbers; moving updates the boxes and the preview; labels set
   with `/ea set` survive a move.
 - No version change yet.
+
+## 2026-11-28: 1.1.0 release preparation
+
+- User asked to release a new version after being told which features are
+  not yet confirmed in game. Recorded as release authorization, not in-game
+  confirmation. Confirmed in game since 1.0.0: only the settings window's
+  key-capture fix path was exercised (the user reported the stray-capture
+  bug). Pending in game: everything listed in the unreleased entries above,
+  plus the items carried from 1.0.0.
+- Version 1.1.0 (minor: new features). Updated the TOC version and notes,
+  `EmoteAt/CHANGELOG.md`, root README, `release/changelog-1.1.0.md`,
+  `release/curseforge-description.md`, and `release/UPLOAD-GUIDE.md`.
+- The package now leaves out `assets/` (from commit 57c9154).
+- Local checks pass. Runtime files match commit cf42caa apart from the TOC
+  version and notes.

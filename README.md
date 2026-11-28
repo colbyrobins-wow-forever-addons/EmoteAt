@@ -1,10 +1,11 @@
 # Emote At for WoW Forever
 
 Right-click a player or friend, choose **Emote At**, and click an emote from
-a ring around your cursor. Shift + right-click skips the menu. See the
+a ring around your cursor. Shift + right-click (or a key you choose) skips the
+menu. 26 wheel designs and a settings window (`/ea config`). See the
 [addon README](EmoteAt/README.md) for features and commands.
 
-Current version: **1.0.0**. CurseForge upload files are in [release/](release/).
+Current version: **1.1.0**. CurseForge upload files are in [release/](release/).
 
 Development follows [DEVELOPMENT.md](DEVELOPMENT.md) and the shared
 `../WOW-ADDON-PRACTICES.md`. Run checks with `scripts/check.ps1` (needs Docker
