@@ -223,3 +223,22 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
 - In game, to test: the dropdown opens and lists all ten designs with the
   current one checked; picking one updates the label; Preview shows it;
   the dropdown lines up with the Preview button.
+
+## 2026-11-28: always-on preview in the settings window (unreleased)
+
+- User request: a smaller preview to the right of the Preview button that
+  stays while options change. `Wheel.lua` now draws "rings" (frame,
+  buttons, pointer, backdrop discs); the main wheel is one, and
+  `addon.CreateMiniWheel(parent, size)` makes another whose buttons ignore
+  the mouse. `:Update(emotes)` redraws it in the current design with slot 1
+  shown hovered, scaled with `SetScale` so the whole ring fits the box.
+  Updating it restores the design an open wheel is drawing with.
+- Settings: a 180 x 180 dark box with a thin edge and a "Preview" label,
+  anchored 16 px right of the Preview button, redrawn by `RefreshSettings`
+  (design changes, emote edits, slot count, slash commands). Window width
+  380 -> 580 so the box sits inside it.
+- Local checks pass.
+- In game, to test: the box sits right of the Preview button inside the
+  options area (not clipped or overlapping); it changes as you pick
+  designs in the dropdown and edit slots; it never takes clicks; the
+  full-size Preview still works.

@@ -612,6 +612,58 @@ assert(#emotes == emoteCount + 1, "After a preview, the real wheel performs emot
 SlashCmdList.EMOTEAT("style gold")
 assert(EmoteAtDB.wheelStyle == "gold" and designList.text_ == "Gold", "/ea style updates the dropdown")
 
+-- The small preview beside the Preview button: always there, redrawn as
+-- settings change, shows slot 1 hovered, and ignores the mouse.
+local mini
+for _, f in ipairs(frames) do
+    if rawget(f, "ring") then mini = f end
+end
+assert(mini, "The settings window has a small preview")
+local ring = mini.ring
+local function MiniShown()
+    local n = 0
+    for _, b in ipairs(ring.buttons) do if b.shown then n = n + 1 end end
+    return n
+end
+SlashCmdList.EMOTEAT("reset")
+SlashCmdList.EMOTEAT("style gold")
+assert(MiniShown() == 12 and ring.buttons[1].text.text_ == "Wave", "The preview shows the wheel's emotes")
+assert(ring.buttons[1].grow == 1 and ring.buttons[2].grow == 0, "Slot 1 is shown hovered")
+assert(ring.buttons[1].text.color[1] == addon.STYLE_BY_ID.gold.hoverText[1])
+for _, b in ipairs(ring.buttons) do
+    assert(b.scripts.OnClick == nil and b.scripts.OnEnter == nil, "Preview buttons ignore the mouse")
+    assert(rawget(b, "entry") == nil, "Preview buttons are not emote buttons")
+end
+local goldScale = mini.scale
+local outer = addon.RingRadius(108, 52, 12) + 52 / 2 + 16
+assert(math.abs(goldScale * 2 * (outer + 8) - (180 - 8)) < 1e-9, "The whole ring fits the box")
+-- Choosing a design redraws it, without opening or closing anything.
+designList.menu.radios[8].onSelect()   -- Tiles: square buttons
+assert(EmoteAtDB.wheelStyle == "tiles" and rawget(ring.buttons[1].trim, "round") == false,
+    "The preview follows the chosen design")
+assert(not addon.IsWheelShown(), "Choosing a design opens no full-size wheel")
+designList.menu.radios[9].onSelect()   -- Compact Gold: a smaller ring, scaled up to fill the box
+assert(rawget(ring.buttons[1].trim, "round") == true and mini.scale > goldScale)
+-- Editing emotes redraws it too.
+boxes[1]:SetText("roar")
+boxes[1].scripts.OnEditFocusLost(boxes[1])
+assert(ring.buttons[1].text.text_ == "Roar", "The preview shows edited emotes")
+buttons["Remove last"].scripts.OnClick(buttons["Remove last"])
+assert(MiniShown() == 11, "The preview follows the slot count")
+-- Redrawing the preview leaves an open wheel's design alone.
+SlashCmdList.EMOTEAT("style gold")
+addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
+local openSize = slotButtons[1].w
+EmoteAtDB.wheelStyle = "tiles"
+mini:Update(EmoteAtDB.emotes)
+slotButtons[1].scripts.OnEnter(slotButtons[1])
+wheel.scripts.OnUpdate(wheel, 1)
+assert(slotButtons[1].w == openSize and slotButtons[1].trim.w == 52 + 6,
+    "The open wheel keeps drawing in its own design")
+addon.HideWheel()
+SlashCmdList.EMOTEAT("style gold")
+SlashCmdList.EMOTEAT("reset")
+
 -- A DoEmote error is reported instead of breaking the click.
 DoEmote = function() error("blocked") end
 addon.PerformEmote("WAVE", nil)

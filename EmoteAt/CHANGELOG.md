@@ -17,7 +17,8 @@
 - **Nine new wheel designs.** Silver, Arcane, Fel, Frost, Ember, Shadow,
   Tiles (square buttons), Compact Gold, and Halo (a backdrop disc behind
   the ring), plus the original Gold. Choose one from a dropdown list in the
-  settings window, with a preview, or with `/ea style`.
+  settings window, where a small live preview shows the wheel as you change
+  settings, or with `/ea style`.
 - **Fixed:** with 13 to 16 slots the wheel's buttons overlapped. The ring
   now widens as needed; the default 12-slot wheel is unchanged.
 

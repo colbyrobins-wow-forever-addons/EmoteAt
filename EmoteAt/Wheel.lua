@@ -3,6 +3,10 @@
 -- the chosen design in Styles.lua. Everything is drawn from masked solid
 -- textures, so it needs no art files and no atlases that this client might
 -- lack.
+--
+-- The same drawing code also makes the small, always-on preview in the
+-- settings window (addon.CreateMiniWheel). Each drawing is a "ring": its
+-- frame, buttons, pointer, and backdrop discs.
 local _, addon = ...
 
 local SLOT_GROW = addon.HOVER_GROW   -- extra diameter when hovered
@@ -13,8 +17,8 @@ local BACKDROP_EDGE = 2     -- edge width of a design's backdrop disc
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 
-local wheel, catcher, pointer, backdropEdge, backdropFill
-local buttons = {}
+local wheel, catcher
+local main                  -- the wheel's ring
 local style = addon.STYLE_DEFAULT   -- the design being drawn
 
 local function Color(c)
@@ -76,6 +80,27 @@ local function Play(kit)
     if PlaySound and SOUNDKIT and SOUNDKIT[kit] then pcall(PlaySound, SOUNDKIT[kit]) end
 end
 
+-- Half a ring's size for the given radius.
+local function Outer(radius)
+    return radius + style.slot / 2 + 16
+end
+
+local function NewRing(frame)
+    local ring = {frame = frame, buttons = {}}
+    -- Backdrop disc, for designs that have one: an edge under a fill.
+    ring.backdropEdge = Disc(frame, "BACKGROUND", 0, 10)
+    ring.backdropFill = Disc(frame, "BACKGROUND", 1, 10)
+    -- Pointer from the center to the hovered emote.
+    if frame.CreateLine then
+        ring.pointer = frame:CreateLine(nil, "BORDER")
+        if ring.pointer then
+            ring.pointer:SetThickness(2)
+            ring.pointer:Hide()
+        end
+    end
+    return ring
+end
+
 -- Sizes a button for its hover amount (0 at rest, 1 fully hovered).
 local function Layout(button)
     local t = button.grow
@@ -88,7 +113,8 @@ local function Layout(button)
     end
 end
 
-local function PointAt(button)
+local function PointAt(ring, button)
+    local pointer = ring.pointer
     if not pointer then return end
     if not button or not style.pointer then
         pointer:Hide()
@@ -98,27 +124,31 @@ local function PointAt(button)
     local length = math.sqrt(x * x + y * y)
     local ux, uy = x / length, y / length
     local from, to = POINTER_GAP, length - (style.slot + SLOT_GROW) / 2 - 4
-    pointer:SetStartPoint("CENTER", wheel, ux * from, uy * from)
-    pointer:SetEndPoint("CENTER", wheel, ux * to, uy * to)
+    pointer:SetStartPoint("CENTER", ring.frame, ux * from, uy * from)
+    pointer:SetEndPoint("CENTER", ring.frame, ux * to, uy * to)
     pointer:Show()
+end
+
+-- Colors a button for hovered or at rest.
+local function Highlight(button, hovered)
+    local c = hovered and style.hoverText or style.text
+    button.text:SetTextColor(c[1], c[2], c[3])
+    local fill = hovered and style.hover or style.fill
+    Paint(button.fill, fill[1], fill[2])
 end
 
 local function OnButtonEnter(button)
     wheel.hovered = button
-    local c = style.hoverText
-    button.text:SetTextColor(c[1], c[2], c[3])
-    Paint(button.fill, style.hover[1], style.hover[2])
-    PointAt(button)
+    Highlight(button, true)
+    PointAt(main, button)
 end
 
 local function OnButtonLeave(button)
     if wheel.hovered == button then
         wheel.hovered = nil
-        PointAt(nil)
+        PointAt(main, nil)
     end
-    local c = style.text
-    button.text:SetTextColor(c[1], c[2], c[3])
-    Paint(button.fill, style.fill[1], style.fill[2])
+    Highlight(button, false)
 end
 
 local function OnButtonClick(button, mouseButton)
@@ -146,11 +176,12 @@ local function StyleButton(button)
     button.text:SetWidth(style.slot - 4)
 end
 
-local function GetButton(i)
-    local button = buttons[i]
+-- Button i of a ring. Buttons of the main wheel are clickable; the
+-- preview's are pictures only.
+local function GetButton(ring, i)
+    local button = ring.buttons[i]
     if button then return button end
-    button = CreateFrame("Button", nil, wheel)
-    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button = CreateFrame("Button", nil, ring.frame)
     button.glow = Glow(button, style.slot)
     button.trim = Disc(button, "BORDER", 0, style.slot)
     button.fill = Disc(button, "ARTWORK", 0, style.slot - style.ring * 2)
@@ -158,16 +189,65 @@ local function GetButton(i)
     button.text:SetPoint("CENTER")
     button.text:SetShadowOffset(1, -1)
     button.grow = 0
-    button:SetScript("OnEnter", OnButtonEnter)
-    button:SetScript("OnLeave", OnButtonLeave)
-    button:SetScript("OnClick", OnButtonClick)
-    buttons[i] = button
+    if ring == main then
+        button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        button:SetScript("OnEnter", OnButtonEnter)
+        button:SetScript("OnLeave", OnButtonLeave)
+        button:SetScript("OnClick", OnButtonClick)
+    else
+        button:EnableMouse(false)
+    end
+    ring.buttons[i] = button
     return button
+end
+
+-- Draws a ring for the emote list in the current design. Returns its
+-- radius. hoverFirst shows slot 1 hovered (for the preview).
+local function DrawRing(ring, emotes, hoverFirst)
+    local count = #emotes
+    local radius = addon.RingRadius(style.radius, style.slot, count)
+    local outer = Outer(radius)
+    ring.frame:SetSize(outer * 2, outer * 2)
+
+    local backdrop = style.backdrop
+    if backdrop then
+        local size = (radius + style.slot / 2 + 10) * 2
+        ring.backdropEdge:SetSize(size, size)
+        ring.backdropFill:SetSize(size - BACKDROP_EDGE * 2, size - BACKDROP_EDGE * 2)
+        Flat(ring.backdropEdge, backdrop.edge)
+        Flat(ring.backdropFill, backdrop.fill)
+        ring.backdropEdge:Show()
+        ring.backdropFill:Show()
+    else
+        ring.backdropEdge:Hide()
+        ring.backdropFill:Hide()
+    end
+    if ring.pointer and style.pointer then
+        local c = style.pointer
+        ring.pointer:SetColorTexture(c[1], c[2], c[3], c[4] or 0.7)
+    end
+
+    for i, entry in ipairs(emotes) do
+        local button = GetButton(ring, i)
+        StyleButton(button)
+        button.text:SetText(entry.label)
+        local hovered = hoverFirst and i == 1
+        Highlight(button, hovered)
+        button.grow = hovered and 1 or 0
+        Layout(button)
+        button.x, button.y = addon.SlotOffset(i, count, radius)
+        button:ClearAllPoints()
+        button:SetPoint("CENTER", ring.frame, "CENTER", button.x, button.y)
+        button:Show()
+    end
+    for i = count + 1, #ring.buttons do ring.buttons[i]:Hide() end
+    PointAt(ring, hoverFirst and ring.buttons[1] or nil)
+    return radius
 end
 
 -- Eases each button's hover glow and size toward its goal.
 local function OnUpdate(_, elapsed)
-    for _, button in ipairs(buttons) do
+    for _, button in ipairs(main.buttons) do
         local goal = (wheel.hovered == button) and 1 or 0
         if button.grow ~= goal then
             button.grow = addon.Approach(button.grow, goal, elapsed, GROW_SPEED)
@@ -201,11 +281,6 @@ local function BuildOpenAnimation()
     return group
 end
 
--- Half the wheel's size for a ring of the given radius.
-local function Outer(radius)
-    return radius + style.slot / 2 + 16
-end
-
 local function Build()
     -- Clicking anywhere outside the wheel closes it.
     catcher = CreateFrame("Button", nil, UIParent)
@@ -230,43 +305,8 @@ local function Build()
     -- Escape closes the wheel.
     table.insert(UISpecialFrames, "EmoteAtFrame")
 
-    -- Backdrop disc, for designs that have one: an edge under a fill.
-    backdropEdge = Disc(wheel, "BACKGROUND", 0, 10)
-    backdropFill = Disc(wheel, "BACKGROUND", 1, 10)
-
-    -- Pointer from the center to the hovered emote.
-    if wheel.CreateLine then
-        pointer = wheel:CreateLine(nil, "BORDER")
-        if pointer then
-            pointer:SetThickness(2)
-            pointer:Hide()
-        end
-    end
-
+    main = NewRing(wheel)
     wheel.openAnimation = BuildOpenAnimation()
-end
-
--- Applies the current design to the wheel itself.
-local function StyleWheel(radius)
-    local outer = Outer(radius)
-    wheel:SetSize(outer * 2, outer * 2)
-    local backdrop = style.backdrop
-    if backdrop then
-        local size = (radius + style.slot / 2 + 10) * 2
-        backdropEdge:SetSize(size, size)
-        backdropFill:SetSize(size - BACKDROP_EDGE * 2, size - BACKDROP_EDGE * 2)
-        Flat(backdropEdge, backdrop.edge)
-        Flat(backdropFill, backdrop.fill)
-        backdropEdge:Show()
-        backdropFill:Show()
-    else
-        backdropEdge:Hide()
-        backdropFill:Hide()
-    end
-    if pointer and style.pointer then
-        local c = style.pointer
-        pointer:SetColorTexture(c[1], c[2], c[3], c[4] or 0.7)
-    end
 end
 
 function addon.HideWheel()
@@ -289,28 +329,11 @@ end
 function addon.ShowWheel(emotes, target, options)
     if not wheel then Build() end
     style = CurrentStyle()
-    local count = #emotes
-    local radius = addon.RingRadius(style.radius, style.slot, count)
-    StyleWheel(radius)
     wheel.target = target
     wheel.preview = (options and options.preview) == true
     wheel.hovered = nil
-    PointAt(nil)
-
-    for i, entry in ipairs(emotes) do
-        local button = GetButton(i)
-        StyleButton(button)
-        button.entry = entry
-        button.text:SetText(entry.label)
-        OnButtonLeave(button)
-        button.grow = 0
-        Layout(button)
-        button.x, button.y = addon.SlotOffset(i, count, radius)
-        button:ClearAllPoints()
-        button:SetPoint("CENTER", wheel, "CENTER", button.x, button.y)
-        button:Show()
-    end
-    for i = count + 1, #buttons do buttons[i]:Hide() end
+    local radius = DrawRing(main, emotes, false)
+    for i, entry in ipairs(emotes) do main.buttons[i].entry = entry end
 
     local width, height = UIParent:GetWidth(), UIParent:GetHeight()
     local cx, cy
@@ -331,4 +354,28 @@ function addon.ShowWheel(emotes, target, options)
         wheel.openAnimation:Play()
     end
     Play("IG_MAINMENU_OPEN")
+end
+
+-- A small picture of the wheel in the current design, size x size, inside
+-- parent. Call :Update(emotes) to redraw it. It ignores the mouse.
+function addon.CreateMiniWheel(parent, size)
+    local holder = CreateFrame("Frame", nil, parent)
+    holder:SetSize(size, size)
+    holder:EnableMouse(false)
+    local frame = CreateFrame("Frame", nil, holder)
+    frame:SetPoint("CENTER")
+    frame:EnableMouse(false)
+    local ring = NewRing(frame)
+    holder.ring = ring
+    function holder.Update(_, emotes)
+        local drawing = style
+        style = CurrentStyle()
+        local radius = DrawRing(ring, emotes, true)
+        -- Fit the whole ring, hover glow included, in the box.
+        local scale = size / (2 * (Outer(radius) + 8))
+        frame:SetScale(scale)
+        holder.scale = scale
+        style = drawing   -- leave an open wheel's design as it was
+    end
+    return holder
 end

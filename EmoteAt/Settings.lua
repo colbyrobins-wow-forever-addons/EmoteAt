@@ -10,7 +10,8 @@ local panel, category
 local registered = false
 local slotBoxes = {}
 local keyButtons = {}
-local addButton, removeButton, keyBox, keyNote, styleDropdown
+local addButton, removeButton, keyBox, keyNote, styleDropdown, miniWheel
+local PREVIEW_SIZE = 180     -- the always-on preview box, right of the Preview button
 
 -- Shortcut choices in one row, with each one's x position. Custom uses the
 -- key box below them.
@@ -64,6 +65,7 @@ function addon.RefreshSettings()
         keyNote:SetTextColor(note and note[2] or 0.8, note and note[3] or 0.8, note and note[4] or 0.8)
     end
     styleDropdown.update()
+    if miniWheel then miniWheel:Update(db.emotes) end
     for i, box in ipairs(slotBoxes) do
         local entry = db.emotes[i]
         box.number:SetShown(entry ~= nil)
@@ -270,6 +272,35 @@ local function Dropdown(parent, x, y, width, choices, selected, select)
     return control
 end
 
+-- A dark box with a thin edge, holding a small picture of the wheel that
+-- redraws whenever a setting changes.
+local function PreviewBox(parent, anchor)
+    local box = CreateFrame("Frame", nil, parent)
+    box:SetSize(PREVIEW_SIZE, PREVIEW_SIZE)
+    box:SetPoint("LEFT", anchor, "RIGHT", 16, 0)
+    local back = box:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(0, 0, 0, 0.45)
+    for _, edge in ipairs({{"TOPLEFT", "TOPRIGHT"}, {"BOTTOMLEFT", "BOTTOMRIGHT"},
+            {"TOPLEFT", "BOTTOMLEFT"}, {"TOPRIGHT", "BOTTOMRIGHT"}}) do
+        local line = box:CreateTexture(nil, "BORDER")
+        line:SetColorTexture(0.45, 0.45, 0.45, 0.8)
+        line:SetPoint(edge[1])
+        line:SetPoint(edge[2])
+        if edge[1] == "TOPLEFT" and edge[2] == "BOTTOMLEFT" or edge[1] == "TOPRIGHT" then
+            line:SetWidth(1)
+        else
+            line:SetHeight(1)
+        end
+    end
+    local title = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    title:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 2, 3)
+    title:SetText("Preview")
+    miniWheel = addon.CreateMiniWheel(box, PREVIEW_SIZE - 8)
+    miniWheel:SetPoint("CENTER")
+    return box
+end
+
 local function StyleChoices()
     local choices = {}
     for _, style in ipairs(addon.WHEEL_STYLES) do
@@ -284,7 +315,7 @@ local function CreatePanel(standalone)
     panel = CreateFrame("Frame", "EmoteAtSettings", UIParent,
         standalone and "BasicFrameTemplateWithInset" or nil)
     panel.name = "Emote At"
-    panel:SetSize(380, 574)
+    panel:SetSize(580, 574)
     local top = -16
     if standalone then
         top = -30
@@ -321,9 +352,10 @@ local function CreatePanel(standalone)
     styleDropdown = Dropdown(panel, 16, top - 182, 200, StyleChoices(),
         function() return addon.db and addon.db.wheelStyle end,
         function(id) Apply(addon.SetStyle, id) end)
-    Button(panel, "Preview", 236, top - 183, function()
+    local previewButton = Button(panel, "Preview", 236, top - 183, function()
         if addon.db then addon.ShowWheel(addon.db.emotes, nil, {preview = true}) end
     end)
+    PreviewBox(panel, previewButton)
 
     Heading(panel, "Wheel emotes", top - 220)
     Hint(panel, "Type an emote name such as wave, hug, or roar, then press Enter. "
