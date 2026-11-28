@@ -186,7 +186,57 @@ function addon.LoadDB(saved)
         db.openKey = db.shiftOpen == false and "OFF" or "SHIFT"
     end
     db.shiftOpen = nil
+    if not (addon.STYLE_BY_ID and addon.STYLE_BY_ID[db.wheelStyle]) then db.wheelStyle = "gold" end
     return db
+end
+
+-- Wheel designs (Styles.lua). A design is named by its id, its name in any
+-- case and spacing, or its number in the list.
+local function FindStyle(text)
+    local styles = addon.WHEEL_STYLES or {}
+    local n = tonumber(text)
+    if n then return styles[n] end
+    local wanted = tostring(text or ""):lower():gsub("%s+", "")
+    for _, style in ipairs(styles) do
+        if style.id == wanted or style.name:lower():gsub("%s+", "") == wanted then return style end
+    end
+    return nil
+end
+
+function addon.SetStyle(db, text)
+    local style = FindStyle(text)
+    if not style then return false, "Emote At: no wheel design called " .. tostring(text) .. "." end
+    db.wheelStyle = style.id
+    return true
+end
+
+-- The design delta places after the current one, wrapping around.
+function addon.StepStyle(db, delta)
+    local styles = addon.WHEEL_STYLES
+    local index = addon.StyleIndex(db)
+    db.wheelStyle = styles[(index - 1 + delta) % #styles + 1].id
+    return true
+end
+
+function addon.StyleIndex(db)
+    for i, style in ipairs(addon.WHEEL_STYLES) do
+        if style.id == db.wheelStyle then return i end
+    end
+    return 1
+end
+
+function addon.StyleName(db)
+    local style = addon.STYLE_BY_ID[db.wheelStyle]
+    return style and style.name or db.wheelStyle
+end
+
+-- Ring radius for n buttons of the given diameter: the design's radius, or
+-- wider when that would crowd them. Neighbors keep a gap of at least half the
+-- hover growth, so a hovered button never touches the next one.
+addon.HOVER_GROW = 6
+function addon.RingRadius(radius, slot, n)
+    local needed = (slot + addon.HOVER_GROW / 2) / (2 * math.sin(math.pi / math.max(n, 2)))
+    return math.max(radius, needed)
 end
 
 -- Offset of slot i of n from the wheel center: slot 1 at the top, clockwise.
@@ -342,6 +392,7 @@ local HELP = {
     "/ea - open the wheel for your target",
     "/ea config - open the settings window",
     "/ea key shift|ctrl|alt|off|<key> - choose the shortcut key, e.g. /ea key g",
+    "/ea style [design] - list the wheel designs, or choose one",
     "/ea list - show the wheel's emotes",
     "/ea set <slot> <emote> [label] - change a slot, e.g. /ea set 3 kiss",
     "/ea add <emote> [label] - add a slot (up to " .. addon.MAX_SLOTS .. ")",
@@ -391,6 +442,20 @@ function addon.RunCommand(db, msg, api)
             return {"Emote At: no shortcut key is set yet. Choose one with /ea key <key> or /ea config."}
         end
         return {("Emote At: %s + right-click opens the wheel."):format(addon.OpenKeyName(db))}
+    end
+    if cmd == "style" or cmd == "design" then
+        local wanted = table.concat(words, " ", 2)
+        if wanted == "" then
+            local lines = {"Emote At wheel designs (/ea style <name or number>):"}
+            for i, style in ipairs(addon.WHEEL_STYLES) do
+                local mark = style.id == db.wheelStyle and " (current)" or ""
+                lines[#lines + 1] = ("%d. %s%s"):format(i, style.name, mark)
+            end
+            return lines
+        end
+        local ok, message = addon.SetStyle(db, wanted)
+        if not ok then return {message} end
+        return {"Emote At: wheel design is now " .. addon.StyleName(db) .. "."}
     end
     if cmd == "reset" then
         addon.ResetEmotes(db)

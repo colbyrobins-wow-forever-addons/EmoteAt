@@ -112,7 +112,7 @@ Settings = {
 }
 
 local addon = {}
-for _, file in ipairs({"EmoteLogic.lua", "Wheel.lua", "Settings.lua", "EmoteAt.lua"}) do
+for _, file in ipairs({"Styles.lua", "EmoteLogic.lua", "Wheel.lua", "Settings.lua", "EmoteAt.lua"}) do
     assert(loadfile("EmoteAt/" .. file))("EmoteAt", addon)
 end
 
@@ -539,6 +539,54 @@ assert(not addon.IsWheelShown(), "Editing closes an open wheel so it never shows
 SlashCmdList.EMOTEAT("set 1 kiss")
 assert(boxes[1].text_ == "kiss")
 SlashCmdList.EMOTEAT("reset")
+
+-- Wheel designs: every design draws, sized and shaped as described.
+local designButtons = {}
+for _, f in ipairs(frames) do
+    if f.kind == "Button" and rawget(f, "text_") then designButtons[f.text_] = f end
+end
+local designName
+for _, text in ipairs(fontStrings) do
+    if (rawget(text, "text_") or ""):find("%(1 of %d+%)") then designName = text end
+end
+assert(designName and designName.text_:find("^Gold"), "The window names the current design")
+for _, style in ipairs(addon.WHEEL_STYLES) do
+    EmoteAtDB.wheelStyle = style.id
+    addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
+    assert(addon.IsWheelShown(), style.id .. " opens")
+    local radius = addon.RingRadius(style.radius, style.slot, #EmoteAtDB.emotes)
+    assert(wheel.w == 2 * (radius + style.slot / 2 + 16), style.id .. " wheel size")
+    local first = slotButtons[1]
+    assert(first.w == style.slot + 6, style.id .. " button size")
+    local x, y = addon.SlotOffset(1, #EmoteAtDB.emotes, radius)
+    assert(first.x == x and first.y == y, style.id .. " ring radius")
+    assert(rawget(first.trim, "round") == (style.shape ~= "square"), style.id .. " shape")
+    first.scripts.OnEnter(first)
+    assert(first.text.color[1] == style.hoverText[1], style.id .. " hover text color")
+    first.scripts.OnLeave(first)
+    addon.HideWheel()
+end
+EmoteAtDB.wheelStyle = "gold"
+-- Arrows step through designs; the name follows.
+designButtons[">"].scripts.OnClick(designButtons[">"])
+assert(EmoteAtDB.wheelStyle == addon.WHEEL_STYLES[2].id
+    and designName.text_:find("^" .. addon.WHEEL_STYLES[2].name))
+designButtons["<"].scripts.OnClick(designButtons["<"])
+designButtons["<"].scripts.OnClick(designButtons["<"])
+assert(EmoteAtDB.wheelStyle == addon.WHEEL_STYLES[#addon.WHEEL_STYLES].id, "Previous wraps around")
+-- Preview opens the wheel in the middle of the screen; clicking an emote only closes it.
+local emoteCount = #emotes
+designButtons.Preview.scripts.OnClick(designButtons.Preview)
+assert(addon.IsWheelShown())
+local center = wheel.points[#wheel.points]
+assert(center[4] == 500 and center[5] == 400, "Preview opens in the middle of the screen")
+slotButtons[1].scripts.OnClick(slotButtons[1], "LeftButton")
+assert(not addon.IsWheelShown() and #emotes == emoteCount, "A preview emote is not performed")
+addon.ShowWheel(EmoteAtDB.emotes, {name = "Pal"})
+slotButtons[1].scripts.OnClick(slotButtons[1], "LeftButton")
+assert(#emotes == emoteCount + 1, "After a preview, the real wheel performs emotes again")
+SlashCmdList.EMOTEAT("style gold")
+assert(EmoteAtDB.wheelStyle == "gold" and designName.text_:find("^Gold"), "/ea style updates the window")
 
 -- A DoEmote error is reported instead of breaking the click.
 DoEmote = function() error("blocked") end

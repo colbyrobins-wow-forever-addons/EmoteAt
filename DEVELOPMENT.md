@@ -187,3 +187,27 @@ Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
   Alt, Off each one click. Custom, then click the box, then G / Shift+G /
   mouse button 4; W is refused in red; Escape cancels; the five choices fit
   on one row without overlapping.
+
+## 2026-11-28: wheel designs (unreleased)
+
+- New `Styles.lua` (data only, first in the TOC; restart the client to load
+  it): `addon.WHEEL_STYLES`, ten designs over `STYLE_DEFAULT` (sizes, shape,
+  trim/fill/hover gradients, glow, text colors, pointer, optional backdrop).
+  All original color and shape choices, drawn from WHITE8x8 masked textures.
+- Saved as `wheelStyle` (default and fallback "gold"). `/ea style` lists,
+  `/ea style <name|number>` sets. Settings window: "Wheel design" row with
+  < name (n of 10) > and Preview. Preview opens the wheel at screen center
+  and its emotes only close it.
+- `Wheel.lua` restyles on every open: sizes, gradients, round/square by
+  adding or removing each texture's mask, glow color, backdrop discs,
+  pointer color.
+- Found by the new tests: with 13-16 slots the buttons overlapped (gold at
+  16 slots had 42 px between centers for 52 px buttons). `RingRadius`
+  widens the ring to keep half the hover growth between neighbors; 12-slot
+  gold keeps radius 108.
+- Window height 516 -> 574.
+- Local checks pass.
+- In game, to test: step through all ten designs with Preview; the square
+  Tiles design draws square (mask removal works); Halo's backdrop; Shadow's
+  thin trim is visible; 16 slots (`/ea add` x4) no overlap and fits on
+  screen; the design survives `/reload`.

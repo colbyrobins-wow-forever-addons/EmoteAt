@@ -10,7 +10,7 @@ local panel, category
 local registered = false
 local slotBoxes = {}
 local keyButtons = {}
-local addButton, removeButton, keyBox, keyNote
+local addButton, removeButton, keyBox, keyNote, styleName
 
 -- Shortcut choices in one row, with each one's x position. Custom uses the
 -- key box below them.
@@ -63,6 +63,8 @@ function addon.RefreshSettings()
         keyNote:SetText(note and note[1] or IdleNote(db))
         keyNote:SetTextColor(note and note[2] or 0.8, note and note[3] or 0.8, note and note[4] or 0.8)
     end
+    styleName:SetText(("%s  |cff808080(%d of %d)|r"):format(addon.StyleName(db),
+        addon.StyleIndex(db), #addon.WHEEL_STYLES))
     for i, box in ipairs(slotBoxes) do
         local entry = db.emotes[i]
         box.number:SetShown(entry ~= nil)
@@ -213,7 +215,7 @@ local function CreatePanel(standalone)
     panel = CreateFrame("Frame", "EmoteAtSettings", UIParent,
         standalone and "BasicFrameTemplateWithInset" or nil)
     panel.name = "Emote At"
-    panel:SetSize(380, 516)
+    panel:SetSize(380, 574)
     local top = -16
     if standalone then
         top = -30
@@ -246,10 +248,23 @@ local function CreatePanel(standalone)
     KeyBox(panel, 104, top - 94)
     keyNote = Hint(panel, "", top - 126)
 
-    Heading(panel, "Wheel emotes", top - 162)
+    Heading(panel, "Wheel design", top - 162)
+    local previous = Button(panel, "<", 16, top - 182, function() Apply(addon.StepStyle, -1) end)
+    previous:SetWidth(28)
+    styleName = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    styleName:SetPoint("LEFT", previous, "RIGHT", 8, 0)
+    styleName:SetWidth(150)
+    styleName:SetJustifyH("CENTER")
+    local nextButton = Button(panel, ">", 210, top - 182, function() Apply(addon.StepStyle, 1) end)
+    nextButton:SetWidth(28)
+    Button(panel, "Preview", 252, top - 182, function()
+        if addon.db then addon.ShowWheel(addon.db.emotes, nil, {preview = true}) end
+    end)
+
+    Heading(panel, "Wheel emotes", top - 220)
     Hint(panel, "Type an emote name such as wave, hug, or roar, then press Enter. "
-        .. "Slot 1 is at the top of the wheel; the rest go clockwise.", top - 180)
-    local gridTop = top - 216
+        .. "Slot 1 is at the top of the wheel; the rest go clockwise.", top - 238)
+    local gridTop = top - 274
     for slot = 1, addon.MAX_SLOTS do
         local column = slot > ROWS and 1 or 0
         local row = (slot - 1) % ROWS

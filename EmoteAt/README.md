@@ -28,6 +28,12 @@ appears on your own menu.
 - **Right-click**, press **Escape**, or click outside the wheel to close it.
 - Hover an emote to highlight it.
 
+**Wheel designs:** Gold (the default), Silver, Arcane, Fel, Frost, Ember,
+Shadow, Tiles, Compact Gold, and Halo. Pick one in `/ea config` with the
+arrows and **Preview** it, or use `/ea style` to list them and
+`/ea style frost` to choose one. With many slots the ring widens so the
+buttons never overlap.
+
 Emotes go to the player by name when they are not your current target, so a
 friend has to be nearby for the emote to name them, as with typing `/wave Name`.
 
@@ -39,6 +45,7 @@ friend has to be nearby for the emote to name them, as with typing `/wave Name`.
 | `/ea config` | Open the settings window (also under Options > AddOns > Emote At) |
 | `/ea key shift` / `ctrl` / `alt` / `off` | Choose the key you hold while you right-click, or turn the shortcut off |
 | `/ea key <key>` | Use any other unbound key or combination, e.g. `/ea key g`, `/ea key shift+g`, `/ea key ctrl+f5`, `/ea key button4` |
+| `/ea style [design]` | List the wheel designs, or choose one by name or number |
 | `/ea list` | Show the wheel's emotes |
 | `/ea set <slot> <emote> [label]` | Change a slot, e.g. `/ea set 3 kiss Smooch` |
 | `/ea add <emote> [label]` | Add a slot (up to 16) |

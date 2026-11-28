@@ -1,4 +1,5 @@
 local addon = {}
+assert(loadfile("EmoteAt/Styles.lua"))("EmoteAt", addon)
 assert(loadfile("EmoteAt/EmoteLogic.lua"))("EmoteAt", addon)
 
 local function near(a, b) return math.abs(a - b) < 1e-9 end
@@ -275,5 +276,53 @@ lines = addon.RunCommand(db, "key on")
 assert(lines[1]:find("^Usage") and db.openKey == "SHIFT", "On is only for /ea shift")
 lines = addon.RunCommand(db, "nonsense")
 assert(lines[1]:find("right%-click"), "Unknown commands show help")
+
+-- Wheel designs
+assert(#addon.WHEEL_STYLES >= 6 and #addon.WHEEL_STYLES <= 11, "Five to ten new designs plus Gold")
+local seen = {}
+for _, style in ipairs(addon.WHEEL_STYLES) do
+    assert(not seen[style.id], "Design ids are unique: " .. style.id)
+    seen[style.id] = true
+    assert(type(style.name) == "string" and style.name ~= "")
+    assert(style.radius > 0 and style.slot > 0 and style.ring >= 1, style.id .. " has sizes")
+    assert(#style.trim == 2 and #style.fill == 2 and #style.hover == 2, style.id .. " has gradients")
+    assert(style.shape == "round" or style.shape == "square")
+    -- Neighboring buttons never overlap, even hovered, for any slot count.
+    for n = addon.MIN_SLOTS, addon.MAX_SLOTS do
+        local radius = addon.RingRadius(style.radius, style.slot, n)
+        local gap = 2 * radius * math.sin(math.pi / n)
+        assert(gap >= style.slot + addon.HOVER_GROW / 2 - 1e-9, style.id .. " fits " .. n .. " slots")
+        assert(radius >= style.radius, "The ring only ever widens")
+    end
+end
+-- The accepted 12-slot gold wheel keeps its size.
+assert(addon.RingRadius(108, 52, 12) == 108, "Gold with 12 slots is unchanged")
+assert(addon.RingRadius(108, 52, 16) > 108, "Gold with 16 slots widens")
+db = addon.LoadDB(nil)
+assert(db.wheelStyle == "gold", "Gold is the default design")
+assert(addon.LoadDB({wheelStyle = "frost"}).wheelStyle == "frost", "A saved design is kept")
+assert(addon.LoadDB({wheelStyle = "gone"}).wheelStyle == "gold", "An unknown design falls back to Gold")
+assert(addon.SetStyle(db, "Compact Gold") and db.wheelStyle == "compact", "By name, any case and spacing")
+assert(addon.SetStyle(db, "ARCANE") and db.wheelStyle == "arcane")
+assert(addon.SetStyle(db, "2") and db.wheelStyle == addon.WHEEL_STYLES[2].id, "By number")
+local ok
+ok, message = addon.SetStyle(db, "plaid")
+assert(not ok and message:find("no wheel design called plaid") and db.wheelStyle == addon.WHEEL_STYLES[2].id)
+addon.SetStyle(db, "gold")
+addon.StepStyle(db, -1)
+assert(db.wheelStyle == addon.WHEEL_STYLES[#addon.WHEEL_STYLES].id, "Previous wraps to the last")
+addon.StepStyle(db, 1)
+assert(db.wheelStyle == "gold" and addon.StyleIndex(db) == 1, "Next wraps to the first")
+addon.StepStyle(db, 1)
+assert(addon.StyleIndex(db) == 2)
+lines = addon.RunCommand(db, "style")
+assert(lines[1]:find("designs") and #lines == #addon.WHEEL_STYLES + 1 and lines[3]:find("%(current%)$"),
+    "/ea style lists the designs and marks the current one")
+lines = addon.RunCommand(db, "style frost")
+assert(db.wheelStyle == "frost" and lines[1] == "Emote At: wheel design is now Frost.")
+addon.RunCommand(db, "style compact gold")
+assert(db.wheelStyle == "compact", "Names with spaces work")
+lines = addon.RunCommand(db, "style plaid")
+assert(lines[1]:find("no wheel design") and db.wheelStyle == "compact")
 
 io.write("Emote logic tests passed.\n")

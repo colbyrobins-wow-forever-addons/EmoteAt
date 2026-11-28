@@ -6,6 +6,7 @@
 ## X-Curse-Project-ID: 1834297
 ## SavedVariables: EmoteAtDB
 
+Styles.lua
 EmoteLogic.lua
 Wheel.lua
 Settings.lua

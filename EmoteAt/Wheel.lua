@@ -1,30 +1,21 @@
--- The emote wheel: a ring of round gold-trimmed buttons around the cursor,
--- with a pointer to the hovered emote and an open animation. Everything is drawn from masked solid textures, so it needs no
--- art files and no atlases that this client might lack.
+-- The emote wheel: a ring of trimmed buttons around the cursor, with a
+-- pointer to the hovered emote and an open animation. Its look comes from
+-- the chosen design in Styles.lua. Everything is drawn from masked solid
+-- textures, so it needs no art files and no atlases that this client might
+-- lack.
 local _, addon = ...
 
-local RADIUS = 108          -- ring radius, to the button centers
-local SLOT = 52             -- button diameter at rest
-local SLOT_GROW = 6         -- extra diameter when hovered
+local SLOT_GROW = addon.HOVER_GROW   -- extra diameter when hovered
 local POINTER_GAP = 24      -- the pointer starts this far from the middle
-local OUTER = RADIUS + SLOT / 2 + 16
-local RING = 3              -- gold trim width
 local GROW_SPEED = 8        -- hover animation, full grow per 1/8 second
+local BACKDROP_EDGE = 2     -- edge width of a design's backdrop disc
 
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 
--- Palette: metallic gold over dark bronze, as in the modern game interface.
-local GOLD_HI = {1.00, 0.86, 0.45, 1}
-local GOLD_LO = {0.55, 0.38, 0.10, 1}
-local FILL_HI = {0.20, 0.15, 0.09, 0.96}
-local FILL_LO = {0.06, 0.04, 0.03, 0.96}
-local HOVER_HI = {0.42, 0.30, 0.10, 0.98}
-local HOVER_LO = {0.16, 0.10, 0.03, 0.98}
-local GLOW = {1.00, 0.78, 0.30}
-
-local wheel, catcher, pointer
+local wheel, catcher, pointer, backdropEdge, backdropFill
 local buttons = {}
+local style = addon.STYLE_DEFAULT   -- the design being drawn
 
 local function Color(c)
     return CreateColor(c[1], c[2], c[3], c[4] or 1)
@@ -39,7 +30,14 @@ local function Paint(tex, top, bottom)
     tex:SetVertexColor(top[1], top[2], top[3], top[4] or 1)
 end
 
--- A filled circle, centered on its frame. Square where masks are unsupported.
+local function Flat(tex, c)
+    if tex.SetGradient and CreateColor then
+        pcall(tex.SetGradient, tex, "VERTICAL", Color(c), Color(c))
+    end
+    tex:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+end
+
+-- A solid texture centered on its frame, round while its mask is on.
 local function Disc(frame, layer, sublevel, size)
     local tex = frame:CreateTexture(nil, layer, nil, sublevel)
     tex:SetTexture(WHITE)
@@ -50,17 +48,16 @@ local function Disc(frame, layer, sublevel, size)
         mask:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         mask:SetAllPoints(tex)
         tex:AddMaskTexture(mask)
+        tex.mask, tex.round = mask, true
     end
     return tex
 end
 
--- Gold-trimmed disc: a gold gradient disc under a slightly smaller fill.
-local function TrimmedDisc(frame, size, fillTop, fillBottom)
-    local trim = Disc(frame, "BORDER", 0, size)
-    Paint(trim, GOLD_HI, GOLD_LO)
-    local fill = Disc(frame, "ARTWORK", 0, size - RING * 2)
-    Paint(fill, fillTop, fillBottom)
-    return trim, fill
+-- Round or square, for the design's shape.
+local function Shape(tex, round)
+    if not tex.mask or tex.round == round then return end
+    if round then tex:AddMaskTexture(tex.mask) else tex:RemoveMaskTexture(tex.mask) end
+    tex.round = round
 end
 
 -- Soft glow from stacked additive discs, faded in by alpha.
@@ -69,7 +66,6 @@ local function Glow(frame, size)
     for i, spec in ipairs({{18, 0.10}, {12, 0.16}, {6, 0.24}}) do
         local tex = Disc(frame, "BACKGROUND", i, size + spec[1])
         tex:SetBlendMode("ADD")
-        tex:SetVertexColor(GLOW[1], GLOW[2], GLOW[3], 1)
         tex.extra, tex.strength = spec[1], spec[2]
         layers[i] = tex
     end
@@ -83,25 +79,25 @@ end
 -- Sizes a button for its hover amount (0 at rest, 1 fully hovered).
 local function Layout(button)
     local t = button.grow
-    local size = SLOT + SLOT_GROW * t
+    local size = style.slot + SLOT_GROW * t
     button.trim:SetSize(size, size)
-    button.fill:SetSize(size - RING * 2, size - RING * 2)
+    button.fill:SetSize(size - style.ring * 2, size - style.ring * 2)
     for _, tex in ipairs(button.glow) do
         tex:SetSize(size + tex.extra, size + tex.extra)
-        tex:SetAlpha(tex.strength * t)
+        tex:SetAlpha(tex.strength * style.glowStrength * t)
     end
 end
 
 local function PointAt(button)
     if not pointer then return end
-    if not button then
+    if not button or not style.pointer then
         pointer:Hide()
         return
     end
     local x, y = button.x, button.y
     local length = math.sqrt(x * x + y * y)
     local ux, uy = x / length, y / length
-    local from, to = POINTER_GAP, length - (SLOT + SLOT_GROW) / 2 - 4
+    local from, to = POINTER_GAP, length - (style.slot + SLOT_GROW) / 2 - 4
     pointer:SetStartPoint("CENTER", wheel, ux * from, uy * from)
     pointer:SetEndPoint("CENTER", wheel, ux * to, uy * to)
     pointer:Show()
@@ -109,8 +105,9 @@ end
 
 local function OnButtonEnter(button)
     wheel.hovered = button
-    button.text:SetTextColor(GOLD_HI[1], GOLD_HI[2], GOLD_HI[3])
-    Paint(button.fill, HOVER_HI, HOVER_LO)
+    local c = style.hoverText
+    button.text:SetTextColor(c[1], c[2], c[3])
+    Paint(button.fill, style.hover[1], style.hover[2])
     PointAt(button)
 end
 
@@ -119,8 +116,9 @@ local function OnButtonLeave(button)
         wheel.hovered = nil
         PointAt(nil)
     end
-    button.text:SetTextColor(1, 1, 1)
-    Paint(button.fill, FILL_HI, FILL_LO)
+    local c = style.text
+    button.text:SetTextColor(c[1], c[2], c[3])
+    Paint(button.fill, style.fill[1], style.fill[2])
 end
 
 local function OnButtonClick(button, mouseButton)
@@ -131,20 +129,33 @@ local function OnButtonClick(button, mouseButton)
     local entry, target = button.entry, wheel.target
     Play("IG_MAINMENU_OPTION_CHECKBOX_ON")
     addon.HideWheel()
-    addon.PerformEmote(entry.token, target)
+    if entry and not wheel.preview then addon.PerformEmote(entry.token, target) end
+end
+
+-- Draws a button in the current design.
+local function StyleButton(button)
+    local round = style.shape ~= "square"
+    button:SetSize(style.slot + SLOT_GROW, style.slot + SLOT_GROW)
+    Shape(button.trim, round)
+    Shape(button.fill, round)
+    Paint(button.trim, style.trim[1], style.trim[2])
+    for _, tex in ipairs(button.glow) do
+        Shape(tex, round)
+        tex:SetVertexColor(style.glow[1], style.glow[2], style.glow[3], 1)
+    end
+    button.text:SetWidth(style.slot - 4)
 end
 
 local function GetButton(i)
     local button = buttons[i]
     if button then return button end
     button = CreateFrame("Button", nil, wheel)
-    button:SetSize(SLOT + SLOT_GROW, SLOT + SLOT_GROW)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    button.glow = Glow(button, SLOT)
-    button.trim, button.fill = TrimmedDisc(button, SLOT, FILL_HI, FILL_LO)
+    button.glow = Glow(button, style.slot)
+    button.trim = Disc(button, "BORDER", 0, style.slot)
+    button.fill = Disc(button, "ARTWORK", 0, style.slot - style.ring * 2)
     button.text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     button.text:SetPoint("CENTER")
-    button.text:SetWidth(SLOT - 4)
     button.text:SetShadowOffset(1, -1)
     button.grow = 0
     button:SetScript("OnEnter", OnButtonEnter)
@@ -190,6 +201,11 @@ local function BuildOpenAnimation()
     return group
 end
 
+-- Half the wheel's size for a ring of the given radius.
+local function Outer(radius)
+    return radius + style.slot / 2 + 16
+end
+
 local function Build()
     -- Clicking anywhere outside the wheel closes it.
     catcher = CreateFrame("Button", nil, UIParent)
@@ -200,7 +216,6 @@ local function Build()
     catcher:Hide()
 
     wheel = CreateFrame("Frame", "EmoteAtFrame", UIParent)
-    wheel:SetSize(OUTER * 2, OUTER * 2)
     wheel:SetFrameStrata("FULLSCREEN_DIALOG")
     wheel:SetFrameLevel(catcher:GetFrameLevel() + 10)
     -- Clicks between the buttons fall through to the catcher and close it.
@@ -215,19 +230,43 @@ local function Build()
     -- Escape closes the wheel.
     table.insert(UISpecialFrames, "EmoteAtFrame")
 
-    -- No backdrop: the buttons float on their own around the center.
+    -- Backdrop disc, for designs that have one: an edge under a fill.
+    backdropEdge = Disc(wheel, "BACKGROUND", 0, 10)
+    backdropFill = Disc(wheel, "BACKGROUND", 1, 10)
 
     -- Pointer from the center to the hovered emote.
     if wheel.CreateLine then
         pointer = wheel:CreateLine(nil, "BORDER")
         if pointer then
-            pointer:SetColorTexture(GOLD_HI[1], GOLD_HI[2], GOLD_HI[3], 0.7)
             pointer:SetThickness(2)
             pointer:Hide()
         end
     end
 
     wheel.openAnimation = BuildOpenAnimation()
+end
+
+-- Applies the current design to the wheel itself.
+local function StyleWheel(radius)
+    local outer = Outer(radius)
+    wheel:SetSize(outer * 2, outer * 2)
+    local backdrop = style.backdrop
+    if backdrop then
+        local size = (radius + style.slot / 2 + 10) * 2
+        backdropEdge:SetSize(size, size)
+        backdropFill:SetSize(size - BACKDROP_EDGE * 2, size - BACKDROP_EDGE * 2)
+        Flat(backdropEdge, backdrop.edge)
+        Flat(backdropFill, backdrop.fill)
+        backdropEdge:Show()
+        backdropFill:Show()
+    else
+        backdropEdge:Hide()
+        backdropFill:Hide()
+    end
+    if pointer and style.pointer then
+        local c = style.pointer
+        pointer:SetColorTexture(c[1], c[2], c[3], c[4] or 0.7)
+    end
 end
 
 function addon.HideWheel()
@@ -238,32 +277,50 @@ function addon.IsWheelShown()
     return wheel ~= nil and wheel:IsShown()
 end
 
+-- The design the wheel draws: the saved choice, or the default.
+local function CurrentStyle()
+    local id = addon.db and addon.db.wheelStyle
+    return addon.STYLE_BY_ID and addon.STYLE_BY_ID[id] or addon.STYLE_DEFAULT
+end
+
 -- Opens the wheel around the cursor for target ({name =, unit =} or nil).
-function addon.ShowWheel(emotes, target)
+-- options.preview opens it in the middle of the screen, where clicking an
+-- emote only closes it.
+function addon.ShowWheel(emotes, target, options)
     if not wheel then Build() end
+    style = CurrentStyle()
+    local count = #emotes
+    local radius = addon.RingRadius(style.radius, style.slot, count)
+    StyleWheel(radius)
     wheel.target = target
+    wheel.preview = (options and options.preview) == true
     wheel.hovered = nil
     PointAt(nil)
 
-    local count = #emotes
     for i, entry in ipairs(emotes) do
         local button = GetButton(i)
+        StyleButton(button)
         button.entry = entry
         button.text:SetText(entry.label)
         OnButtonLeave(button)
         button.grow = 0
         Layout(button)
-        button.x, button.y = addon.SlotOffset(i, count, RADIUS)
+        button.x, button.y = addon.SlotOffset(i, count, radius)
         button:ClearAllPoints()
         button:SetPoint("CENTER", wheel, "CENTER", button.x, button.y)
         button:Show()
     end
     for i = count + 1, #buttons do buttons[i]:Hide() end
 
-    local scale = UIParent:GetEffectiveScale()
-    local cx, cy = GetCursorPosition()
-    cx, cy = addon.ClampCenter(cx / scale, cy / scale, OUTER,
-        UIParent:GetWidth(), UIParent:GetHeight())
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    local cx, cy
+    if wheel.preview then
+        cx, cy = width / 2, height / 2
+    else
+        local scale = UIParent:GetEffectiveScale()
+        cx, cy = GetCursorPosition()
+        cx, cy = addon.ClampCenter(cx / scale, cy / scale, Outer(radius), width, height)
+    end
     wheel:ClearAllPoints()
     wheel:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
     catcher:Show()
