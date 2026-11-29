@@ -36,6 +36,26 @@ The CurseForge project ID (1834297) is in the TOC, and the `CF_API_TOKEN`
 secret is set on https://github.com/colbyrobins-wow-forever-addons/EmoteAt.
 Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
 
+## 2026-11-28: Test session, action bar button
+
+- Base commit `2865de5`; `git status --short` clean. The client junction
+  already pointed at this repository's `EmoteAt` folder, so no link was
+  created and no backup was needed. The client was running: restart it (not
+  just `/reload`) so it loads the new `Bindings.xml`.
+- Checklist:
+  - `/ea config`: the Action bar button icon and hint below the preview, not
+    clipped; dragging and clicking the icon put the macro on the cursor.
+  - `/ea button`: creates the "Emote At" general macro with its icon; a second
+    use reuses it; refused in combat.
+  - The bar button opens the wheel at screen centre for the target, and a
+    second press closes it; emotes still go to the target.
+  - With the Action Button Use Key Down option on, a mouse click on the bar
+    button leaves the wheel open.
+  - Key Bindings > Emote At lists the binding; a bound key toggles the wheel.
+  - Controller Forever: the button on a controller page, trigger paging, and
+    reaching the wheel with its cursor.
+- In-game acceptance pending.
+
 ## 2026-11-28: Action bar button and key binding
 
 - Requested by controller players (Controller Forever and similar), who map
