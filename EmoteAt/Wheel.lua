@@ -528,9 +528,31 @@ function addon.IsWheelShown()
     return wheel ~= nil and wheel:IsShown()
 end
 
--- Opens the wheel around the cursor for target ({name =, unit =} or nil),
--- or in the middle of the screen when atCenter is true.
-function addon.ShowWheel(emotes, target, atCenter)
+-- Where the wheel's center goes, in UIParent units: on frame (at a frame),
+-- the middle of the screen ("center"), or the cursor (nil). Always kept on
+-- screen.
+local function WheelCenter(at, radius)
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    local scale = UIParent:GetEffectiveScale()
+    local x, y
+    if type(at) == "table" and at.GetCenter then
+        local fx, fy = at:GetCenter()
+        if fx and fy then
+            local frameScale = at.GetEffectiveScale and at:GetEffectiveScale() or scale
+            x, y = fx * frameScale / scale, fy * frameScale / scale
+        end
+    end
+    if not x and at ~= "center" then
+        x, y = GetCursorPosition()
+        x, y = x / scale, y / scale
+    end
+    if not x then return width / 2, height / 2 end
+    return addon.ClampCenter(x, y, Outer(radius), width, height)
+end
+
+-- Opens the wheel for target ({name =, unit =} or nil) at at: a frame to
+-- open on, "center", or nil for the cursor.
+function addon.ShowWheel(emotes, target, at)
     if not wheel then Build() end
     style = CurrentStyle()
     wheel.target = target
@@ -539,13 +561,7 @@ function addon.ShowWheel(emotes, target, atCenter)
     local radius = DrawRing(main, emotes, false)
     for i, entry in ipairs(emotes) do main.buttons[i].entry = entry end
 
-    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
-    local cx, cy = width / 2, height / 2
-    if not atCenter then
-        local scale = UIParent:GetEffectiveScale()
-        cx, cy = GetCursorPosition()
-        cx, cy = addon.ClampCenter(cx / scale, cy / scale, Outer(radius), width, height)
-    end
+    local cx, cy = WheelCenter(at, radius)
     wheel:ClearAllPoints()
     wheel:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
     catcher.pressed = false

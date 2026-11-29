@@ -9,8 +9,15 @@
   button. It uses one general macro slot.
 - **Key binding.** Key Bindings > Emote At > "Open or close the wheel for
   your target", for keyboards or controller addons that bind actions directly.
-- The button, the binding, and `/ea open` open the wheel in the middle of the
-  screen rather than at the cursor.
+- **Wheel key.** Under **Wheel key** in `/ea config`, click the box and press
+  a key such as R (or type `/ea bind r`) to open the wheel for your target
+  with one press. It replaces what the key did, as Key Bindings does, and
+  says what that was. Right-click the box or `/ea bind off` clears it.
+- **Opens on the target frame.** When the wheel is for the player you have
+  targeted, it opens on the target frame, whether you used the menu, the
+  shortcut, the button, the wheel key, or `/ea`. For anyone else it opens at
+  the cursor; the button and wheel key with no target open it in the middle
+  of the screen.
 
 ## 1.1.0 - 2026-11-28
 

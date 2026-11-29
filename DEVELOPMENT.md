@@ -36,6 +36,26 @@ The CurseForge project ID (1834297) is in the TOC, and the `CF_API_TOKEN`
 secret is set on https://github.com/colbyrobins-wow-forever-addons/EmoteAt.
 Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
 
+## 2026-11-28: Wheel key and target-frame placement
+
+- Requested after the action bar button: a configurable key (e.g. R) that
+  opens the wheel for the target, and the wheel opening on the target frame
+  whenever it is for the current target, by any method.
+- The wheel key sets the `EMOTEAT_OPEN` binding with `SetBinding` and
+  `SaveBindings(GetCurrentBindingSet())`, clearing the binding's old key. It
+  replaces the key's existing action (and says which), refuses the custom
+  right-click key, and refuses in combat. The hold-and-right-click shortcut
+  still refuses bound keys, so the two can't collide.
+- Placement uses Blizzard's `TargetFrame` only. With a unit frame addon that
+  hides it, the wheel falls back to the cursor or screen centre.
+- Local checks passed in Docker (luacheck, both test suites, TOC check).
+- Pending in game: the Wheel key box below the action bar button (layout,
+  recording, right-click clear), the binding surviving `/reload` and a
+  relog, which binding set it saves to, the "It was ..." message for a
+  bound key such as R, and the wheel's position on the target frame at
+  different UI scales and frame positions.
+- No version change.
+
 ## 2026-11-28: Test session, action bar button
 
 - Base commit `2865de5`; `git status --short` clean. The client junction

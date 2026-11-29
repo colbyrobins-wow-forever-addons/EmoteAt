@@ -1,7 +1,8 @@
 # Emote At
 
 Right-click a player or a friend and choose **Emote At**. A ring of emotes
-opens around your cursor; click one to perform it at that player.
+opens around your cursor (on the target frame for your target); click one to
+perform it at that player.
 
 **Shortcut:** hold **Shift** while you right-click to skip the menu and open
 the wheel straight away. This works on players in the world, unit frames
@@ -25,8 +26,16 @@ ordinary macro named Emote At, so controller addons and action bar paging
 treat it like any other button. It takes one general macro slot, and can't
 be created in combat.
 
-There is also a key binding: Key Bindings > Emote At > **Open or close the
-wheel for your target**.
+**Wheel key:** to open the wheel with one key press, open `/ea config`, click
+the box under **Wheel key**, and press a key such as R (or type
+`/ea bind r`). This is a normal key binding (also in Key Bindings > Emote At),
+so unlike the right-click shortcut it replaces whatever the key did before;
+the message says what that was. Right-click the box, or `/ea bind off`, to
+clear it.
+
+**Where the wheel opens:** for the player you have targeted, on the target
+frame, however you opened it. For anyone else, at the cursor. The button and
+wheel key with no target open it in the middle of the screen.
 
 ## Where the menu entry appears
 
@@ -64,6 +73,7 @@ friend has to be nearby for the emote to name them, as with typing `/wave Name`.
 | --- | --- |
 | `/ea` or `/emoteat` | Open the wheel for your current target (or no one) |
 | `/ea open` | Open or close the wheel for your target, in the middle of the screen (what the action bar button runs) |
+| `/ea bind <key>` / `off` | Press this key to open the wheel for your target, e.g. `/ea bind r`; `/ea bind` shows the current key |
 | `/ea button` | Put the Emote At action bar button on your cursor, to drop on a bar |
 | `/ea config` | Open the settings window (also under Options > AddOns > Emote At) |
 | `/ea key shift` / `ctrl` / `alt` / `off` | Choose the key you hold while you right-click, or turn the shortcut off |

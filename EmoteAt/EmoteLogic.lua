@@ -303,6 +303,77 @@ function addon.EmoteTarget(target, api)
     return target.name or target.unit
 end
 
+-- Whether target ({name =, unit =}) is the player you have targeted, so the
+-- wheel can open on the target frame. api: UnitExists, UnitIsUnit, UnitName,
+-- IsSecret.
+function addon.IsCurrentTarget(target, api)
+    if type(target) ~= "table" or api.UnitExists("target") ~= true then return false end
+    if target.unit and api.UnitIsUnit(target.unit, "target") == true then return true end
+    if target.name then
+        local name, realm = api.UnitName("target")
+        name = Text(name, api.IsSecret)
+        return name ~= nil and FullName(name, realm, api.IsSecret) == target.name
+    end
+    return false
+end
+
+-- The wheel key: a key binding (Key Bindings > Emote At) that opens the
+-- wheel for your target. Unlike the right-click shortcut it replaces what
+-- the key did, as Key Bindings does.
+addon.BINDING = "EMOTEAT_OPEN"
+
+-- The key bound to the wheel, or nil. api: GetBindingKey.
+function addon.WheelKey(api)
+    if not api.GetBindingKey then return nil end
+    local key = api.GetBindingKey(addon.BINDING)
+    return type(key) == "string" and key ~= "" and key or nil
+end
+
+-- Binds text (a key such as "r" or "shift+g", or "off") to the wheel,
+-- replacing any key it had. api: InCombatLockdown, GetBindingKey,
+-- SetBinding, SaveBindings, GetCurrentBindingSet, BindingOf, and
+-- shortcutKey (the custom right-click key, which can't also be the wheel
+-- key). Returns true or false, and a message.
+function addon.SetWheelKey(text, api)
+    if api.InCombatLockdown() then
+        return false, "Emote At: change the wheel key after combat."
+    end
+    local word = type(text) == "string" and text:match("^%s*(.-)%s*$"):upper() or ""
+    local key
+    if word ~= "OFF" and word ~= "NONE" then
+        key = addon.NormalizeKeyName(text)
+        if not key then
+            return false, "Emote At: that key can't open the wheel. Try a key such as r, or shift+g."
+        end
+        if key == api.shortcutKey then
+            return false, ("Emote At: %s is your right-click shortcut. Choose another key."):format(
+                addon.KeyComboText(key))
+        end
+    end
+    local old = {}
+    while true do
+        local bound = addon.WheelKey(api)
+        if not bound or #old >= 8 then break end
+        old[#old + 1] = bound
+        api.SetBinding(bound, nil)
+    end
+    if not key then
+        api.SaveBindings(api.GetCurrentBindingSet())
+        if #old == 0 then return true, "Emote At: no wheel key is set." end
+        return true, "Emote At: the wheel key is off."
+    end
+    local replaced = api.BindingOf and api.BindingOf(key)
+    api.SetBinding(key, addon.BINDING)
+    if addon.WheelKey(api) ~= key then
+        for _, bound in ipairs(old) do api.SetBinding(bound, addon.BINDING) end
+        return false, "Emote At: the game would not bind " .. addon.KeyComboText(key) .. "."
+    end
+    api.SaveBindings(api.GetCurrentBindingSet())
+    local message = ("Emote At: %s opens the wheel for your target."):format(addon.KeyComboText(key))
+    if replaced then message = message .. (" It was %s."):format(replaced) end
+    return true, message
+end
+
 -- The unit a shortcut right-click landed on, or nil. focus is the frame under
 -- the cursor: the game world (WorldFrame) means the player under the cursor,
 -- and a unit frame (or a child of one) means its unit. Players only.
@@ -433,6 +504,7 @@ local HELP = {
     "/ea - open the wheel for your target",
     "/ea open - open or close the wheel for your target, in the middle of the screen",
     "/ea button - put an Emote At button on your cursor to drop on an action bar",
+    "/ea bind <key>|off - press a key, e.g. /ea bind r, to open the wheel for your target",
     "/ea config - open the settings window",
     "/ea key shift|ctrl|alt|off|<key> - choose the shortcut key, e.g. /ea key g",
     "/ea style [design] - list the wheel designs, or choose one",
@@ -460,6 +532,21 @@ function addon.RunCommand(db, msg, api)
     if SETTINGS_WORDS[cmd] then return {}, "settings" end
     if cmd == "open" then return {}, "open" end
     if cmd == "button" then return {}, "button" end
+    if cmd == "bind" then
+        if not (api and api.SetBinding) then return {"Emote At: key bindings aren't available."} end
+        local value = table.concat(words, " ", 2)
+        if value == "" then
+            local key = addon.WheelKey(api)
+            if not key then
+                return {"Emote At: no wheel key is set. Choose one with /ea bind <key>, e.g. /ea bind r."}
+            end
+            return {("Emote At: %s opens the wheel for your target."):format(addon.KeyComboText(key))}
+        end
+        local keyApi = setmetatable({shortcutKey = db.openKey == "CUSTOM" and db.customKey or nil},
+            {__index = api})
+        local _, message = addon.SetWheelKey(value, keyApi)
+        return {message}
+    end
     if cmd == "help" then return HELP end
     if cmd == "list" then
         local lines = {"Emote At slots:"}

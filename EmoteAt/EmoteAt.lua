@@ -46,8 +46,23 @@ function addon.PerformEmote(token, target)
     if not ok then Print("could not perform /" .. token:lower() .. ": " .. tostring(err)) end
 end
 
+-- The game's target frame while it is showing, or nil.
+local function ShownTargetFrame()
+    local frame = TargetFrame
+    if type(frame) == "table" and frame.IsVisible and frame:IsVisible() then return frame end
+    return nil
+end
+
+-- Opens the wheel for target. For the player you have targeted it opens on
+-- the target frame, however it was opened; otherwise around the cursor, or
+-- in the middle of the screen when atCenter is true.
 local function OpenFor(target, atCenter)
-    addon.ShowWheel(db.emotes, target, atCenter)
+    local at = atCenter and "center" or nil
+    local api = ClientApi()
+    api.UnitExists = UnitExists
+    local ok, isTarget = pcall(addon.IsCurrentTarget, target, api)
+    if ok and isTarget then at = ShownTargetFrame() or at end
+    addon.ShowWheel(db.emotes, target, at)
 end
 
 local function CloseMenus()
@@ -144,6 +159,30 @@ function addon.GiveButton()
     if message then Print(message) end
 end
 
+-- What setting the wheel key needs from the client.
+local function BindingApi()
+    return {
+        InCombatLockdown = InCombatLockdown,
+        GetBindingKey = GetBindingKey,
+        SetBinding = SetBinding,
+        SaveBindings = SaveBindings,
+        GetCurrentBindingSet = GetCurrentBindingSet,
+        BindingOf = addon.BindingOf,
+    }
+end
+
+-- The wheel key, for the settings window: addon.WheelKey() and
+-- addon.ApplyWheelKey(text) -> ok, message.
+function addon.CurrentWheelKey()
+    return addon.WheelKey(BindingApi())
+end
+
+function addon.ApplyWheelKey(text)
+    local api = BindingApi()
+    api.shortcutKey = db and db.openKey == "CUSTOM" and db.customKey or nil
+    return addon.SetWheelKey(text, api)
+end
+
 -- Key Bindings > Emote At. Bindings.xml runs /ea open.
 BINDING_HEADER_EMOTEAT = "Emote At"
 BINDING_NAME_EMOTEAT_OPEN = "Open or close the wheel for your target"
@@ -152,7 +191,7 @@ SLASH_EMOTEAT1 = "/emoteat"
 SLASH_EMOTEAT2 = "/ea"
 SlashCmdList.EMOTEAT = function(msg)
     if not db then return end
-    local lines, action = addon.RunCommand(db, msg, {BindingOf = addon.BindingOf})
+    local lines, action = addon.RunCommand(db, msg, BindingApi())
     for _, line in ipairs(lines) do Print(line) end
     if action == "wheel" then
         OpenForTarget()

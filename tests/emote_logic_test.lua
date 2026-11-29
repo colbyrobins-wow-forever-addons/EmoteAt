@@ -405,4 +405,80 @@ ok, message = addon.PickupButton(macroApi)
 assert(not ok and message:find("could not create"), "A failed CreateMacro is reported")
 assert(#picked == 2)
 
+-- Whether the wheel is for the player you have targeted.
+local targetApi = {
+    UnitExists = function(unit) return unit == "target" end,
+    UnitIsUnit = function(a, b) return a == b or (a == "mouseover" and b == "target") end,
+    UnitName = function(unit) if unit == "target" then return "Bob", "Far" end end,
+}
+assert(addon.IsCurrentTarget({unit = "target", name = "Bob-Far"}, targetApi))
+assert(addon.IsCurrentTarget({unit = "mouseover"}, targetApi), "A unit that is the target counts")
+assert(addon.IsCurrentTarget({name = "Bob-Far"}, targetApi), "So does the target's name")
+assert(not addon.IsCurrentTarget({name = "Bob"}, targetApi), "Realms must match")
+assert(not addon.IsCurrentTarget({unit = "party1", name = "Pal"}, targetApi))
+assert(not addon.IsCurrentTarget(nil, targetApi))
+targetApi.UnitExists = function() return false end
+assert(not addon.IsCurrentTarget({unit = "target"}, targetApi), "No target, no target frame")
+
+-- The wheel key: one key binding, replacing what the key did.
+local binds, saves = {G = "SOMETHING"}, 0
+local keyApi = {
+    InCombatLockdown = function() return combat end,
+    GetBindingKey = function(action)
+        local found
+        for key, bound in pairs(binds) do
+            if bound == action and (not found or key < found) then found = key end
+        end
+        return found
+    end,
+    SetBinding = function(key, action) binds[key] = action; return true end,
+    SaveBindings = function(set) assert(set == 1); saves = saves + 1 end,
+    GetCurrentBindingSet = function() return 1 end,
+    BindingOf = function(key) return binds[key] and ("Bound " .. binds[key]) or nil end,
+}
+assert(addon.WheelKey(keyApi) == nil)
+ok, message = addon.SetWheelKey("r", keyApi)
+assert(ok and binds.R == "EMOTEAT_OPEN" and saves == 1 and message == "Emote At: R opens the wheel for your target.")
+assert(addon.WheelKey(keyApi) == "R")
+ok, message = addon.SetWheelKey("g", keyApi)
+assert(ok and binds.G == "EMOTEAT_OPEN" and binds.R == nil, "The old key is cleared")
+assert(message:find("It was Bound SOMETHING%."), "What the key did is reported")
+ok, message = addon.SetWheelKey("shift+g", keyApi)
+assert(ok and binds["SHIFT-G"] == "EMOTEAT_OPEN" and binds.G == nil)
+ok, message = addon.SetWheelKey("escape", keyApi)
+assert(not ok and message:find("can't open") and binds["SHIFT-G"] == "EMOTEAT_OPEN")
+keyApi.shortcutKey = "H"
+ok, message = addon.SetWheelKey("h", keyApi)
+assert(not ok and message:find("right%-click shortcut") and binds.H == nil, "Not the shortcut key")
+keyApi.shortcutKey = nil
+combat = true
+ok, message = addon.SetWheelKey("r", keyApi)
+assert(not ok and message:find("after combat") and binds.R == nil)
+combat = false
+local realSet = keyApi.SetBinding
+keyApi.SetBinding = function(key, action)
+    if key == "R" then return false end
+    return realSet(key, action)
+end
+ok, message = addon.SetWheelKey("r", keyApi)
+assert(not ok and message:find("would not bind") and binds["SHIFT-G"] == "EMOTEAT_OPEN",
+    "A refused binding puts the old key back")
+keyApi.SetBinding = realSet
+ok, message = addon.SetWheelKey("off", keyApi)
+assert(ok and message:find("off") and addon.WheelKey(keyApi) == nil)
+
+-- /ea bind
+db = addon.LoadDB(nil)
+lines = addon.RunCommand(db, "bind", keyApi)
+assert(lines[1]:find("no wheel key"))
+lines = addon.RunCommand(db, "bind r", keyApi)
+assert(binds.R == "EMOTEAT_OPEN" and lines[1]:find("R opens"))
+lines = addon.RunCommand(db, "bind", keyApi)
+assert(lines[1] == "Emote At: R opens the wheel for your target.")
+db.openKey, db.customKey = "CUSTOM", "T"
+lines = addon.RunCommand(db, "bind t", keyApi)
+assert(lines[1]:find("right%-click shortcut") and binds.T == nil)
+lines = addon.RunCommand(db, "bind r")
+assert(lines[1]:find("aren't available"))
+
 io.write("Emote logic tests passed.\n")

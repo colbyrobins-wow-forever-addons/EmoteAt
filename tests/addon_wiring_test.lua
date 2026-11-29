@@ -127,6 +127,17 @@ local keysDown = {}
 IsKeyDown = function(key) return keysDown[key] == true end
 local bindings = {W = "MOVEFORWARD", BUTTON5 = "CUSTOM_ACTION"}
 GetBindingAction = function(key) return bindings[key] or "" end
+local bindingSaves = 0
+GetBindingKey = function(action)
+    local found
+    for key, bound in pairs(bindings) do
+        if bound == action and (not found or key < found) then found = key end
+    end
+    return found
+end
+SetBinding = function(key, action) bindings[key] = action; return true end
+SaveBindings = function() bindingSaves = bindingSaves + 1 end
+GetCurrentBindingSet = function() return 1 end
 BINDING_NAME_MOVEFORWARD = "Move Forward"
 local timers = {}
 C_Timer = {After = function(_, fn) timers[#timers + 1] = fn end}
@@ -259,6 +270,51 @@ assert(BINDING_HEADER_EMOTEAT == "Emote At" and BINDING_NAME_EMOTEAT_OPEN:find("
 local bindingsXml = assert(io.open("EmoteAt/Bindings.xml")):read("*a")
 assert(bindingsXml:find('name="EMOTEAT_OPEN"') and bindingsXml:find('SlashCmdList.EMOTEAT%("open"%)'),
     "The binding runs /ea open")
+
+-- For the player you have targeted the wheel opens on the target frame,
+-- however it is opened; for anyone else, at the cursor as before.
+TargetFrame = NewObject()
+TargetFrame.shown = true
+TargetFrame.IsVisible = function(self) return self.shown end
+TargetFrame.GetCenter = function() return 150, 700 end   -- UIParent units here
+TargetFrame.GetEffectiveScale = function() return 2 end
+cursorX, cursorY = 1800, 200
+local function WheelAt() local q = wheel.points[1]; return q[4], q[5] end
+-- Gold: the ring's outer edge, which keeps it on screen.
+local outerR = addon.RingRadius(108, 52, #EmoteAtDB.emotes) + 52 / 2 + 16
+local frameX, frameY = addon.ClampCenter(150, 700, outerR, 1000, 800)
+assert(frameX ~= 500 and frameY ~= 400)
+SlashCmdList.EMOTEAT("open")
+local wx, wy = WheelAt()
+assert(wx == frameX and wy == frameY, "The button opens on the target frame, kept on screen")
+addon.HideWheel()
+SlashCmdList.EMOTEAT("")
+assert(select(2, WheelAt()) == frameY and WheelAt() == frameX, "/ea opens on the target frame too")
+addon.HideWheel()
+root = NewRoot()
+hooks.MENU_UNIT_TARGET(nil, root, {unit = "target"})
+root.buttons[1].fn()
+assert(select(2, WheelAt()) == frameY and WheelAt() == frameX, "So does the target's menu")
+addon.HideWheel()
+root = NewRoot()
+hooks.MENU_UNIT_FRIEND(nil, root, {name = "Bob"})
+root.buttons[1].fn()
+assert(select(2, WheelAt()) == frameY and WheelAt() == frameX, "And a menu naming the targeted player")
+addon.HideWheel()
+root = NewRoot()
+hooks.MENU_UNIT_FRIEND(nil, root, {name = "Pal"})
+root.buttons[1].fn()
+wx, wy = WheelAt()
+local cx, cy = addon.ClampCenter(900, 100, outerR, 1000, 800)
+assert(wx == cx and wy == cy and cx ~= frameX, "Someone else: at the cursor")
+addon.HideWheel()
+TargetFrame.shown = false
+SlashCmdList.EMOTEAT("open")
+wx, wy = WheelAt()
+assert(wx == 500 and wy == 400, "A hidden target frame falls back to the middle")
+addon.HideWheel()
+TargetFrame = nil
+cursorX, cursorY = 40, 1500
 
 -- The click-outside catcher ignores a release whose press came before the
 -- wheel opened (an action button that fires on mouse down).
@@ -471,12 +527,14 @@ assert(openedCategory == nil and chat[#chat]:find("after combat"), "Settings wai
 inCombat = false
 
 -- Find the window's controls.
-local checks, boxes, buttons, keyBox = {}, {}, {}, nil
+local checks, boxes, buttons, keyBox, wheelKeyBox = {}, {}, {}, nil, nil
 for _, f in ipairs(frames) do
     if f.kind == "CheckButton" then checks[#checks + 1] = f end
     if f.kind == "EditBox" then boxes[#boxes + 1] = f end
     if f.kind == "Button" and rawget(f, "text_") then buttons[f.text_] = f end
-    if f.kind == "Button" and rawget(f, "w") == 150 and rawget(f, "h") == 24 then keyBox = f end
+    if f.kind == "Button" and rawget(f, "w") == 150 and rawget(f, "h") == 24 then
+        if keyBox then wheelKeyBox = wheelKeyBox or f else keyBox = f end
+    end
 end
 assert(#checks == 5 and #boxes == addon.MAX_SLOTS, "Five shortcut choices and a box per slot")
 local shiftChoice, ctrlChoice, altChoice, customChoice, offChoice = unpack(checks)
@@ -830,6 +888,35 @@ assert(slotButtons[1].w == openSize and slotButtons[1].trim.w == 52 + 6,
 addon.HideWheel()
 SlashCmdList.EMOTEAT("style gold")
 SlashCmdList.EMOTEAT("reset")
+
+-- The wheel key box binds a key to the wheel; right-click clears it.
+assert(wheelKeyBox and wheelKeyBox ~= keyBox, "The settings window has a wheel key box")
+addon.RefreshSettings()
+assert(wheelKeyBox.text_ == "Set key")
+wheelKeyBox.EnableKeyboard = function(self, on) self.keyboard = on end
+wheelKeyBox.LockHighlight = function(self) self.lit = true end
+wheelKeyBox.UnlockHighlight = function(self) self.lit = false end
+wheelKeyBox.scripts.OnClick(wheelKeyBox, "LeftButton")
+assert(wheelKeyBox.text_ == "Press a key..." and wheelKeyBox.keyboard == true and keyBox.scripts.OnKeyDown == nil,
+    "Only the clicked box records")
+wheelKeyBox.scripts.OnKeyDown(wheelKeyBox, "LSHIFT")
+assert(wheelKeyBox.scripts.OnKeyDown, "Modifiers alone keep waiting")
+wheelKeyBox.scripts.OnKeyDown(wheelKeyBox, "R")
+assert(bindings.R == "EMOTEAT_OPEN" and bindingSaves == 1, "The pressed key opens the wheel")
+assert(wheelKeyBox.text_ == "R" and wheelKeyBox.keyboard == false and wheelKeyBox.scripts.OnKeyDown == nil)
+SlashCmdList.EMOTEAT("bind")
+assert(chat[#chat]:find("R opens the wheel"))
+-- The custom shortcut can't take the wheel key, which is now bound.
+SlashCmdList.EMOTEAT("key r")
+assert(chat[#chat]:find("already bound to Open or close the wheel"))
+wheelKeyBox.scripts.OnClick(wheelKeyBox, "RightButton")
+assert(bindings.R == nil and wheelKeyBox.text_ == "Set key", "Right-click clears the wheel key")
+inCombat = true
+wheelKeyBox.scripts.OnClick(wheelKeyBox, "LeftButton")
+wheelKeyBox.scripts.OnKeyDown(wheelKeyBox, "R")
+assert(bindings.R == nil and chat[#chat]:find("after combat"), "Not in combat")
+inCombat = false
+SlashCmdList.EMOTEAT("key shift")
 
 -- The settings window's icon hands out the same button, by drag or click.
 local barIcon

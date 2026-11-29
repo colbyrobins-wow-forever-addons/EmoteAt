@@ -11,6 +11,7 @@ local registered = false
 local slotBoxes = {}
 local keyButtons = {}
 local addButton, removeButton, keyBox, keyNote, styleDropdown, miniWheel
+local wheelKeyBox, wheelKeyNote
 local PREVIEW_SIZE = 180     -- the always-on preview box, in the right-hand column
 
 -- Shortcut choices in one row, with each one's x position. Custom uses the
@@ -20,12 +21,13 @@ local KEY_CHOICES = {
     {"CUSTOM", "Custom", 204}, {"OFF", "Off", 290},
 }
 
--- The key box records only after it is clicked, and only while Custom is
--- chosen. Its keyboard handlers exist only while recording: setting an
--- OnKeyDown script turns a frame's keyboard input on, which would make the
--- box catch every key from the moment the window opens.
-local capturing = false
+-- A key box records only after it is clicked (the custom key box only
+-- while Custom is chosen). Its keyboard handlers exist only while recording:
+-- setting an OnKeyDown script turns a frame's keyboard input on, which would
+-- make the box catch every key from the moment the window opens.
+local capturing                -- the key box recording, or nil
 local note                     -- {text, r, g, b} shown in place of the usual note
+local wheelNote                -- the same, under the wheel key box
 local NOTE_RECORDING = "Press a key, a combination such as Shift+G, or a mouse button. "
     .. "Escape or right-click cancels."
 -- Shift, Ctrl, and Alt alone have their own choices; while recording they
@@ -53,7 +55,7 @@ function addon.RefreshSettings()
     if not panel or not db then return end
     for key, button in pairs(keyButtons) do button:SetChecked(db.openKey == key) end
     keyBox:SetEnabled(db.openKey == "CUSTOM")
-    if capturing then
+    if capturing == keyBox then
         keyBox:SetText("Press a key...")
         keyBox:LockHighlight()
         keyNote:SetText(NOTE_RECORDING)
@@ -63,6 +65,20 @@ function addon.RefreshSettings()
         keyBox:UnlockHighlight()
         keyNote:SetText(note and note[1] or IdleNote(db))
         keyNote:SetTextColor(note and note[2] or 0.8, note and note[3] or 0.8, note and note[4] or 0.8)
+    end
+    if capturing == wheelKeyBox then
+        wheelKeyBox:SetText("Press a key...")
+        wheelKeyBox:LockHighlight()
+        wheelKeyNote:SetText(NOTE_RECORDING)
+        wheelKeyNote:SetTextColor(1, 0.82, 0)
+    else
+        local key = addon.CurrentWheelKey()
+        wheelKeyBox:SetText(key and addon.KeyComboText(key) or "Set key")
+        wheelKeyBox:UnlockHighlight()
+        wheelKeyNote:SetText(wheelNote and wheelNote[1]
+            or "Press this key to open the wheel for your target. Right-click the box to clear it.")
+        wheelKeyNote:SetTextColor(wheelNote and wheelNote[2] or 0.8, wheelNote and wheelNote[3] or 0.8,
+            wheelNote and wheelNote[4] or 0.8)
     end
     styleDropdown.update()
     if miniWheel then miniWheel:Update(db.emotes) end
@@ -111,18 +127,21 @@ local OnKeyDown   -- defined below; set as the box's handler only while recordin
 
 local function StopCapture()
     if not capturing then return end
-    capturing = false
-    keyBox:SetScript("OnKeyDown", nil)
-    keyBox:EnableKeyboard(false)
+    local box = capturing
+    capturing = nil
+    box:SetScript("OnKeyDown", nil)
+    box:EnableKeyboard(false)
     addon.RefreshSettings()
 end
 
-local function StartCapture()
-    if not (addon.db and addon.db.openKey == "CUSTOM") then return end
-    capturing, note = true, nil
-    keyBox:SetScript("OnKeyDown", OnKeyDown)
-    keyBox:EnableKeyboard(true)
-    keyBox:SetPropagateKeyboardInput(false)   -- keep the key from the game
+local function StartCapture(box)
+    if not addon.db or (box == keyBox and addon.db.openKey ~= "CUSTOM") then return end
+    StopCapture()
+    capturing = box
+    if box == keyBox then note = nil else wheelNote = nil end
+    box:SetScript("OnKeyDown", OnKeyDown)
+    box:EnableKeyboard(true)
+    box:SetPropagateKeyboardInput(false)   -- keep the key from the game
     addon.RefreshSettings()
 end
 
@@ -139,12 +158,23 @@ local function SetCustomKey(combo)
     addon.RefreshSettings()
 end
 
-function OnKeyDown(_, key)
-    if not capturing or MODIFIER_KEYS[key] then return end   -- wait for the key itself
+-- Binds a recorded key to the wheel and says how it went. "off" clears it.
+local function SetWheelKey(combo)
+    StopCapture()
+    local ok, message = addon.ApplyWheelKey(combo)
+    wheelNote = {(message or ""):gsub("^Emote At: ", ""), ok and 0.3 or 1, ok and 1 or 0.3, 0.3}
+    if not ok and message then Print(message) end
+    addon.RefreshSettings()
+end
+
+function OnKeyDown(self, key)
+    if capturing ~= self or MODIFIER_KEYS[key] then return end   -- wait for the key itself
     if key == "ESCAPE" then
         StopCapture()
-    else
+    elseif self == keyBox then
         SetCustomKey(addon.HeldCombo(key))
+    else
+        SetWheelKey(addon.HeldCombo(key))
     end
 end
 
@@ -168,20 +198,27 @@ local function KeyChoice(parent, key, text, x, y)
     keyButtons[key] = button
 end
 
-local function KeyBox(parent, x, y)
-    keyBox = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    keyBox:SetSize(150, 24)
-    keyBox:SetPoint("TOPLEFT", x, y)
-    keyBox:RegisterForClicks("AnyUp")
-    keyBox:SetScript("OnClick", function(_, mouseButton)
-        if not capturing then
-            if mouseButton == "LeftButton" then StartCapture() end
+-- A box that records a key after a click. onCombo(combo) saves it, and
+-- onClear, when given, runs on a right-click while not recording.
+local function KeyBox(parent, x, y, onCombo, onClear)
+    local box = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    box:SetSize(150, 24)
+    box:SetPoint("TOPLEFT", x, y)
+    box:RegisterForClicks("AnyUp")
+    box:SetScript("OnClick", function(self, mouseButton)
+        if capturing ~= self then
+            if mouseButton == "LeftButton" then
+                StartCapture(self)
+            elseif mouseButton == "RightButton" and onClear then
+                onClear()
+            end
         elseif mouseButton == "RightButton" then
             StopCapture()
         elseif mouseButton ~= "LeftButton" then
-            SetCustomKey(addon.HeldCombo(MouseKey(mouseButton)))
+            onCombo(addon.HeldCombo(MouseKey(mouseButton)))
         end
     end)
+    return box
 end
 
 -- A small up or down arrow button: the game's scroll arrow when it has one,
@@ -418,7 +455,7 @@ local function CreatePanel(standalone)
     local customLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     customLabel:SetPoint("TOPLEFT", 18, top - 100)
     customLabel:SetText("Custom key:")
-    KeyBox(panel, 104, top - 94)
+    keyBox = KeyBox(panel, 104, top - 94, function(combo) SetCustomKey(combo) end)
     keyNote = Hint(panel, "", top - 126)
 
     Heading(panel, "Wheel design", top - 162)
@@ -432,6 +469,15 @@ local function CreatePanel(standalone)
     -- Right of everything else, centered on the design row.
     PreviewBox(panel, 372, top - 194 + PREVIEW_SIZE / 2)
     ActionBarButton(panel, 372, top - 300)
+
+    local wheelKeyHeading = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    wheelKeyHeading:SetPoint("TOPLEFT", 372, top - 390)
+    wheelKeyHeading:SetText("Wheel key")
+    wheelKeyBox = KeyBox(panel, 372, top - 408, SetWheelKey, function() SetWheelKey("off") end)
+    wheelKeyNote = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    wheelKeyNote:SetPoint("TOPLEFT", 372, top - 438)
+    wheelKeyNote:SetWidth(190)
+    wheelKeyNote:SetJustifyH("LEFT")
 
     Heading(panel, "Wheel emotes", top - 220)
     Hint(panel, "Type an emote name such as wave, hug, or roar, then press Enter. "
@@ -451,7 +497,7 @@ local function CreatePanel(standalone)
     Button(panel, "Reset emotes", 240, buttonsY, function() Apply(addon.ResetEmotes) end)
 
     panel:SetScript("OnShow", function()
-        note = nil
+        note, wheelNote = nil, nil
         addon.RefreshSettings()
     end)
     panel:SetScript("OnHide", StopCapture)
