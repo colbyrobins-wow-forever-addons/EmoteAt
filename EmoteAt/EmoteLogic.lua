@@ -395,10 +395,44 @@ function addon.ResetEmotes(db)
     return true
 end
 
+-- The action bar button is an ordinary general macro, so controller addons
+-- and bar paging treat it like any other action.
+addon.MACRO_NAME = "Emote At"
+addon.MACRO_ICON = "Spell_Shadow_SoothingKiss"
+addon.MACRO_BODY = "/ea open"
+
+-- Puts the Emote At macro on the cursor, creating it first if needed.
+-- api: InCombatLockdown, GetMacroIndexByName, GetNumMacros, CreateMacro,
+-- PickupMacro, and maxMacros (the general macro limit). Returns true and a
+-- message on success, or false and the reason.
+function addon.PickupButton(api)
+    if api.InCombatLockdown() then
+        return false, "Emote At: get the action bar button after combat."
+    end
+    local index = api.GetMacroIndexByName(addon.MACRO_NAME) or 0
+    if index == 0 then
+        local general = api.GetNumMacros() or 0
+        if general >= (api.maxMacros or 120) then
+            return false, "Emote At: your general macros are full. Delete one, then try again."
+        end
+        local ok, created = pcall(api.CreateMacro, addon.MACRO_NAME, addon.MACRO_ICON,
+            addon.MACRO_BODY, nil)
+        if not ok or type(created) ~= "number" or created == 0 then
+            return false, "Emote At: could not create the button macro."
+        end
+        index = created
+    end
+    api.PickupMacro(index)
+    return true, "Emote At: drop the button on an action bar. "
+        .. "It opens the wheel for your target; press it again to close."
+end
+
 local HELP = {
     "Emote At: right-click a player or friend and choose Emote At,",
     "or hold a key (Shift by default) while you right-click to skip the menu.",
     "/ea - open the wheel for your target",
+    "/ea open - open or close the wheel for your target, in the middle of the screen",
+    "/ea button - put an Emote At button on your cursor to drop on an action bar",
     "/ea config - open the settings window",
     "/ea key shift|ctrl|alt|off|<key> - choose the shortcut key, e.g. /ea key g",
     "/ea style [design] - list the wheel designs, or choose one",
@@ -413,8 +447,9 @@ local HELP = {
 local SETTINGS_WORDS = {config = true, options = true, settings = true}
 
 -- Runs a settings command. Returns the lines to print, and "wheel" (no
--- arguments) or "settings" when the caller should open the wheel or the
--- settings window. api.BindingOf, when given, refuses keys already bound.
+-- arguments), "open" (toggle a centered wheel), "button" (pick up the action
+-- bar button), or "settings" when the caller has more to do.
+-- api.BindingOf, when given, refuses keys already bound.
 function addon.RunCommand(db, msg, api)
     local words = {}
     for word in tostring(msg or ""):gmatch("%S+") do words[#words + 1] = word end
@@ -423,6 +458,8 @@ function addon.RunCommand(db, msg, api)
 
     if cmd == "" then return {}, "wheel" end
     if SETTINGS_WORDS[cmd] then return {}, "settings" end
+    if cmd == "open" then return {}, "open" end
+    if cmd == "button" then return {}, "button" end
     if cmd == "help" then return HELP end
     if cmd == "list" then
         local lines = {"Emote At slots:"}

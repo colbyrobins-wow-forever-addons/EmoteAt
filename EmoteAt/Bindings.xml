@@ -1,0 +1,6 @@
+<Bindings>
+    <!-- Key Bindings > Emote At. Controller addons can map a button to it. -->
+    <Binding name="EMOTEAT_OPEN" header="EMOTEAT">
+        SlashCmdList.EMOTEAT("open")
+    </Binding>
+</Bindings>

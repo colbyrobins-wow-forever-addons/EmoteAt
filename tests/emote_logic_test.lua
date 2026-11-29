@@ -117,6 +117,10 @@ for _, word in ipairs({"config", "options", "SETTINGS"}) do
     lines, open = addon.RunCommand(db, word)
     assert(open == "settings" and #lines == 0, word .. " opens the settings window")
 end
+lines, open = addon.RunCommand(db, "open")
+assert(open == "open" and #lines == 0, "/ea open asks for a centered wheel")
+lines, open = addon.RunCommand(db, "Button")
+assert(open == "button" and #lines == 0, "/ea button asks for the action bar button")
 lines, open = addon.RunCommand(db, "list")
 assert(not open and lines[2] == "1. Wave (/wave)")
 addon.RunCommand(db, "set 3 kiss Smooch")
@@ -363,5 +367,42 @@ addon.RunCommand(db, "style compact gold")
 assert(db.wheelStyle == "compact", "Names with spaces work")
 lines = addon.RunCommand(db, "style plaid")
 assert(lines[1]:find("no wheel design") and db.wheelStyle == "compact")
+
+-- The action bar button: a general macro running /ea open, made once.
+local macros, picked = {}, {}
+local combat = false
+local macroApi = {
+    InCombatLockdown = function() return combat end,
+    GetMacroIndexByName = function(name)
+        for i, m in ipairs(macros) do if m.name == name then return i end end
+        return 0
+    end,
+    GetNumMacros = function() return #macros, 0 end,
+    CreateMacro = function(name, icon, body, perCharacter)
+        macros[#macros + 1] = {name = name, icon = icon, body = body, perCharacter = perCharacter}
+        return #macros
+    end,
+    PickupMacro = function(index) picked[#picked + 1] = index end,
+    maxMacros = 3,
+}
+ok, message = addon.PickupButton(macroApi)
+assert(ok and message:find("drop the button"), "The button goes on the cursor")
+assert(#macros == 1 and macros[1].name == "Emote At" and macros[1].body == "/ea open"
+    and macros[1].perCharacter == nil, "It is a general macro running /ea open")
+assert(picked[1] == 1)
+ok = addon.PickupButton(macroApi)
+assert(ok and #macros == 1 and picked[2] == 1, "The same macro is reused")
+combat = true
+ok, message = addon.PickupButton(macroApi)
+assert(not ok and message:find("after combat") and #picked == 2, "Not in combat")
+combat = false
+macros = {{name = "A"}, {name = "B"}, {name = "C"}}
+ok, message = addon.PickupButton(macroApi)
+assert(not ok and message:find("full") and #macros == 3, "A full macro list is reported")
+macros = {}
+macroApi.CreateMacro = function() error("blocked") end
+ok, message = addon.PickupButton(macroApi)
+assert(not ok and message:find("could not create"), "A failed CreateMacro is reported")
+assert(#picked == 2)
 
 io.write("Emote logic tests passed.\n")

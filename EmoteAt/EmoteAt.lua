@@ -46,8 +46,8 @@ function addon.PerformEmote(token, target)
     if not ok then Print("could not perform /" .. token:lower() .. ": " .. tostring(err)) end
 end
 
-local function OpenFor(target)
-    addon.ShowWheel(db.emotes, target)
+local function OpenFor(target, atCenter)
+    addon.ShowWheel(db.emotes, target, atCenter)
 end
 
 local function CloseMenus()
@@ -121,13 +121,32 @@ local function HookMenus()
 end
 
 -- /ea with no arguments: wheel for your current target (or no one).
-local function OpenForTarget()
+-- atCenter: open in the middle of the screen, for the action bar button and
+-- the key binding, where the cursor may be hidden or anywhere.
+local function OpenForTarget(atCenter)
     local target
     if UnitExists("target") then
         target = addon.TargetFromMenu({unit = "target"}, ClientApi())
     end
-    OpenFor(target)
+    OpenFor(target, atCenter)
 end
+
+-- /ea button and the settings window's button icon.
+function addon.GiveButton()
+    local _, message = addon.PickupButton({
+        InCombatLockdown = InCombatLockdown,
+        GetMacroIndexByName = GetMacroIndexByName,
+        GetNumMacros = GetNumMacros,
+        CreateMacro = CreateMacro,
+        PickupMacro = PickupMacro,
+        maxMacros = MAX_ACCOUNT_MACROS,
+    })
+    if message then Print(message) end
+end
+
+-- Key Bindings > Emote At. Bindings.xml runs /ea open.
+BINDING_HEADER_EMOTEAT = "Emote At"
+BINDING_NAME_EMOTEAT_OPEN = "Open or close the wheel for your target"
 
 SLASH_EMOTEAT1 = "/emoteat"
 SLASH_EMOTEAT2 = "/ea"
@@ -139,8 +158,16 @@ SlashCmdList.EMOTEAT = function(msg)
         OpenForTarget()
         return
     end
+    if action == "open" then
+        -- Pressing the button again closes the wheel: a controller has no
+        -- easy "click outside".
+        if addon.IsWheelShown() then addon.HideWheel() else OpenForTarget(true) end
+        return
+    end
     if addon.IsWheelShown() then addon.HideWheel() end
-    if action == "settings" then
+    if action == "button" then
+        addon.GiveButton()
+    elseif action == "settings" then
         addon.OpenSettings()
     else
         addon.RefreshSettings()   -- show slash-command changes in an open window

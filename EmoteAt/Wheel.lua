@@ -490,7 +490,15 @@ local function Build()
     catcher:SetAllPoints(UIParent)
     catcher:SetFrameStrata("FULLSCREEN_DIALOG")
     catcher:RegisterForClicks("AnyUp")
-    catcher:SetScript("OnClick", function() addon.HideWheel() end)
+    -- Only a click that starts after the wheel opens closes it: an action
+    -- button that fires on mouse down opens the wheel, and its release must
+    -- not close it again.
+    catcher:SetScript("OnMouseDown", function(self) self.pressed = true end)
+    catcher:SetScript("OnClick", function(self)
+        if not self.pressed then return end
+        self.pressed = false
+        addon.HideWheel()
+    end)
     catcher:Hide()
 
     wheel = CreateFrame("Frame", "EmoteAtFrame", UIParent)
@@ -520,8 +528,9 @@ function addon.IsWheelShown()
     return wheel ~= nil and wheel:IsShown()
 end
 
--- Opens the wheel around the cursor for target ({name =, unit =} or nil).
-function addon.ShowWheel(emotes, target)
+-- Opens the wheel around the cursor for target ({name =, unit =} or nil),
+-- or in the middle of the screen when atCenter is true.
+function addon.ShowWheel(emotes, target, atCenter)
     if not wheel then Build() end
     style = CurrentStyle()
     wheel.target = target
@@ -530,12 +539,16 @@ function addon.ShowWheel(emotes, target)
     local radius = DrawRing(main, emotes, false)
     for i, entry in ipairs(emotes) do main.buttons[i].entry = entry end
 
-    local scale = UIParent:GetEffectiveScale()
-    local cx, cy = GetCursorPosition()
-    cx, cy = addon.ClampCenter(cx / scale, cy / scale, Outer(radius),
-        UIParent:GetWidth(), UIParent:GetHeight())
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    local cx, cy = width / 2, height / 2
+    if not atCenter then
+        local scale = UIParent:GetEffectiveScale()
+        cx, cy = GetCursorPosition()
+        cx, cy = addon.ClampCenter(cx / scale, cy / scale, Outer(radius), width, height)
+    end
     wheel:ClearAllPoints()
     wheel:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
+    catcher.pressed = false
     catcher:Show()
     wheel:Show()
     wheel:Raise()

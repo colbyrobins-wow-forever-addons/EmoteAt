@@ -343,6 +343,31 @@ local function PreviewBox(parent, x, y)
     return box
 end
 
+-- An icon to drag (or click) onto an action bar: it puts the Emote At macro
+-- on the cursor, for controller players who map bar buttons.
+local function ActionBarButton(parent, x, y)
+    local heading = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    heading:SetPoint("TOPLEFT", x, y)
+    heading:SetText("Action bar button")
+    local icon = CreateFrame("Button", nil, parent)
+    icon:SetSize(36, 36)
+    icon:SetPoint("TOPLEFT", x, y - 20)
+    local art = icon:CreateTexture(nil, "ARTWORK")
+    art:SetAllPoints()
+    art:SetTexture("Interface\\Icons\\" .. addon.MACRO_ICON)
+    icon:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    icon:RegisterForDrag("LeftButton")
+    icon:SetScript("OnDragStart", function() addon.GiveButton() end)
+    icon:SetScript("OnClick", function() addon.GiveButton() end)
+    local hint = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hint:SetPoint("TOPLEFT", x + 44, y - 20)
+    hint:SetWidth(150)
+    hint:SetJustifyH("LEFT")
+    hint:SetText("Drag this to an action bar. It opens the wheel for your target. "
+        .. "Also in Key Bindings, and /ea button.")
+    return icon
+end
+
 -- The designs, under a heading for each group.
 local function StyleChoices()
     local choices = {}
@@ -406,6 +431,7 @@ local function CreatePanel(standalone)
     Button(panel, ">", 234, top - 183, function() Apply(addon.StepStyle, 1) end):SetWidth(26)
     -- Right of everything else, centered on the design row.
     PreviewBox(panel, 372, top - 194 + PREVIEW_SIZE / 2)
+    ActionBarButton(panel, 372, top - 300)
 
     Heading(panel, "Wheel emotes", top - 220)
     Hint(panel, "Type an emote name such as wave, hug, or roar, then press Enter. "

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Action bar button.** Drag the icon under **Action bar button** in
+  `/ea config` (or type `/ea button`) onto any action bar. It opens the wheel
+  for your target; press it again to close. It is an ordinary macro named
+  Emote At, so controller addons and bar paging treat it like any other
+  button. It uses one general macro slot.
+- **Key binding.** Key Bindings > Emote At > "Open or close the wheel for
+  your target", for keyboards or controller addons that bind actions directly.
+- The button, the binding, and `/ea open` open the wheel in the middle of the
+  screen rather than at the cursor.
+
 ## 1.1.0 - 2026-11-28
 
 - **Settings window.** `/ea config`, or Options > AddOns > Emote At: pick

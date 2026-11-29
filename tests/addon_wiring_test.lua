@@ -92,7 +92,20 @@ UIParent.GetWidth = function() return 1000 end
 UIParent.GetHeight = function() return 800 end
 UISpecialFrames = {}
 GameTooltip = NewObject()
-GetCursorPosition = function() return 1000, 800 end
+local cursorX, cursorY = 1000, 800
+GetCursorPosition = function() return cursorX, cursorY end
+local macros, pickedMacro = {}, nil
+GetMacroIndexByName = function(name)
+    for i, m in ipairs(macros) do if m.name == name then return i end end
+    return 0
+end
+GetNumMacros = function() return #macros, 0 end
+CreateMacro = function(name, icon, body)
+    macros[#macros + 1] = {name = name, icon = icon, body = body}
+    return #macros
+end
+PickupMacro = function(index) pickedMacro = index end
+MAX_ACCOUNT_MACROS = 120
 local chat = {}
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, msg) chat[#chat + 1] = msg end}
 local units = {player = "Me", target = "Bob"}
@@ -229,6 +242,49 @@ assert(not addon.IsWheelShown() and chat[#chat]:find("Bye"))
 units.target = nil
 SlashCmdList.EMOTEAT("")
 assert(addon.IsWheelShown() and rawget(wheel, "target") == nil, "No target emotes at no one")
+
+-- /ea open (the action bar button and key binding) opens in the middle of
+-- the screen wherever the cursor is, and closes again on a second press.
+units.target = "Bob"
+addon.HideWheel()
+cursorX, cursorY = 40, 1500
+SlashCmdList.EMOTEAT("open")
+assert(addon.IsWheelShown() and rawget(wheel, "target").unit == "target")
+p = wheel.points[1]
+assert(p[4] == 500 and p[5] == 400, "The button opens the wheel centered")
+SlashCmdList.EMOTEAT("open")
+assert(not addon.IsWheelShown(), "A second press closes it")
+assert(BINDING_HEADER_EMOTEAT == "Emote At" and BINDING_NAME_EMOTEAT_OPEN:find("wheel"),
+    "The key binding has a name")
+local bindingsXml = assert(io.open("EmoteAt/Bindings.xml")):read("*a")
+assert(bindingsXml:find('name="EMOTEAT_OPEN"') and bindingsXml:find('SlashCmdList.EMOTEAT%("open"%)'),
+    "The binding runs /ea open")
+
+-- The click-outside catcher ignores a release whose press came before the
+-- wheel opened (an action button that fires on mouse down).
+local catcher
+for _, f in ipairs(frames) do
+    if f.kind == "Button" and f.scripts.OnMouseDown and f.scripts.OnClick and not rawget(f, "entry") then
+        catcher = f
+    end
+end
+SlashCmdList.EMOTEAT("open")
+catcher.scripts.OnClick(catcher, "LeftButton")
+assert(addon.IsWheelShown(), "The opening press's release leaves the wheel open")
+catcher.scripts.OnMouseDown(catcher, "LeftButton")
+catcher.scripts.OnClick(catcher, "LeftButton")
+assert(not addon.IsWheelShown(), "A later click outside closes it")
+-- The cursor path still clamps as before.
+cursorX, cursorY = 1000, 800
+units.target = nil
+
+-- /ea button creates the macro once and puts it on the cursor.
+SlashCmdList.EMOTEAT("button")
+assert(#macros == 1 and macros[1].body == "/ea open" and pickedMacro == 1)
+assert(chat[#chat]:find("drop the button"))
+pickedMacro = nil
+SlashCmdList.EMOTEAT("button")
+assert(#macros == 1 and pickedMacro == 1, "The macro is reused")
 
 -- A wheel with fewer slots hides the extra buttons.
 addon.HideWheel()
@@ -774,6 +830,24 @@ assert(slotButtons[1].w == openSize and slotButtons[1].trim.w == 52 + 6,
 addon.HideWheel()
 SlashCmdList.EMOTEAT("style gold")
 SlashCmdList.EMOTEAT("reset")
+
+-- The settings window's icon hands out the same button, by drag or click.
+local barIcon
+for _, f in ipairs(frames) do
+    if f.kind == "Button" and f.scripts.OnDragStart and rawget(f, "w") == 36 then barIcon = f end
+end
+assert(barIcon, "The settings window has the action bar button")
+pickedMacro = nil
+barIcon.scripts.OnDragStart(barIcon)
+assert(pickedMacro == 1 and #macros == 1)
+pickedMacro = nil
+barIcon.scripts.OnClick(barIcon)
+assert(pickedMacro == 1)
+inCombat = true
+pickedMacro = nil
+barIcon.scripts.OnDragStart(barIcon)
+assert(pickedMacro == nil and chat[#chat]:find("after combat"))
+inCombat = false
 
 -- A DoEmote error is reported instead of breaking the click.
 DoEmote = function() error("blocked") end

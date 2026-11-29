@@ -36,6 +36,27 @@ The CurseForge project ID (1834297) is in the TOC, and the `CF_API_TOKEN`
 secret is set on https://github.com/colbyrobins-wow-forever-addons/EmoteAt.
 Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
 
+## 2026-11-28: Action bar button and key binding
+
+- Requested by controller players (Controller Forever and similar), who map
+  controller buttons and trigger pages to action bars. Addons can't add a new
+  kind of bar action, so the button is a general macro "Emote At" running
+  `/ea open`, created on demand (`/ea button` or the icon in `/ea config`)
+  and put on the cursor. Plus a Key Bindings entry (`Bindings.xml`).
+- `/ea open` toggles, and opens the wheel at screen centre; `/ea` and the
+  right-click paths still open at the cursor.
+- The click-outside catcher now only closes on a click that is pressed after
+  the wheel opens, so an action button that fires on mouse down (the
+  ActionButtonUseKeyDown setting) doesn't close the wheel on release.
+- Local checks passed in Docker (luacheck, both test suites, TOC check).
+- Pending in game: macro creation and the icon name
+  `Spell_Shadow_SoothingKiss` on this client, dragging from the settings
+  window (Options panel and standalone), the hint text fitting beside the
+  icon, the Key Bindings entry and its header, centred opening, the second
+  press closing, mouse-down action buttons, and use with Controller Forever
+  (cursor while the wheel is open; picking an emote still needs the cursor).
+- No version change.
+
 ## 2026-11-28: 1.1.0 published
 
 - Published 1.1.0 by pushing tag `v1.1.0` (commit `ec45f09`). CI run

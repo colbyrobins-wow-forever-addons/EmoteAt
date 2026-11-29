@@ -15,6 +15,19 @@ combination that is already bound to something is refused, so holding it
 never does something else as well. `/ea key` does the
 same from chat (`/ea key ctrl`, `/ea key shift+g`, `/ea key off`).
 
+## Action bar button and key binding
+
+For controller players, or anyone who would rather press a bar button: open
+`/ea config` and drag the icon under **Action bar button** onto an action
+bar (or type `/ea button` and drop it). It opens the wheel for your current
+target in the middle of the screen; press it again to close. It is an
+ordinary macro named Emote At, so controller addons and action bar paging
+treat it like any other button. It takes one general macro slot, and can't
+be created in combat.
+
+There is also a key binding: Key Bindings > Emote At > **Open or close the
+wheel for your target**.
+
 ## Where the menu entry appears
 
 Right-click menus for your target, focus, party and raid members, players in
@@ -50,6 +63,8 @@ friend has to be nearby for the emote to name them, as with typing `/wave Name`.
 | Command | What it does |
 | --- | --- |
 | `/ea` or `/emoteat` | Open the wheel for your current target (or no one) |
+| `/ea open` | Open or close the wheel for your target, in the middle of the screen (what the action bar button runs) |
+| `/ea button` | Put the Emote At action bar button on your cursor, to drop on a bar |
 | `/ea config` | Open the settings window (also under Options > AddOns > Emote At) |
 | `/ea key shift` / `ctrl` / `alt` / `off` | Choose the key you hold while you right-click, or turn the shortcut off |
 | `/ea key <key>` | Use any other unbound key or combination, e.g. `/ea key g`, `/ea key shift+g`, `/ea key ctrl+f5`, `/ea key button4` |
