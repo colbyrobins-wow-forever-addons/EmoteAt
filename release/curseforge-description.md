@@ -3,7 +3,8 @@
 Wave at a friend, cheer for your party, or bow to a rival without typing a
 single command. Right-click any player, choose **Emote At**, and a ring of
 emotes opens right at your cursor. Click one and you perform it at that player.
-Hold **Shift** while you right-click to skip the menu entirely.
+Hold **Shift** while you right-click to skip the menu entirely, or put the
+wheel on an action bar button or a single key: handy for controller players.
 
 ## Features
 
@@ -14,6 +15,12 @@ Hold **Shift** while you right-click to skip the menu entirely.
 - **Shortcut key.** Hold Shift (or Ctrl, Alt, or any unbound key or
   combination you choose) while you right-click to open the wheel straight
   away.
+- **Action bar button.** Drag it from the settings window onto any bar. It is
+  an ordinary macro, so controller addons and bar paging treat it like any
+  other button.
+- **Wheel key.** Press one key, such as R, to open the wheel for your target.
+- **Opens on the target frame** when the wheel is for your target, however
+  you open it.
 - **26 wheel designs.** From classic gold to Parchment, Alliance, Horde, Class
   Color, Epic, Legendary, Sci-fi HUD, Neon, Retro Pixel, Diamond, Steampunk,
   Runic, a Pie Menu, and more. Pick one in the settings window and watch the
@@ -32,6 +39,9 @@ Hold **Shift** while you right-click to skip the menu entirely.
 | Command | What it does |
 | --- | --- |
 | `/ea` or `/emoteat` | Open the wheel for your current target |
+| `/ea open` | Open or close the wheel for your target (what the action bar button runs) |
+| `/ea button` | Put the action bar button on your cursor |
+| `/ea bind <key>` / `off` | Press this key to open the wheel, e.g. `/ea bind r` |
 | `/ea config` | Open the settings window |
 | `/ea key shift` / `ctrl` / `alt` / `off` | Choose the shortcut key, or turn it off |
 | `/ea key <key>` | Use another unbound key or combination, e.g. `/ea key shift+g` |
@@ -50,6 +60,9 @@ or `kiss`. Settings are saved per account.
 
 - An emote names the player only when they are near you, just like typing
   `/wave Name`. Otherwise you emote at no one.
+- Picking an emote on the wheel still uses the cursor.
+- The action bar button takes one general macro slot, and the wheel key
+  replaces what that key did before.
 - Players of the other faction see your emotes as vague gestures. That is how
   the game works and not something an addon can change.
 

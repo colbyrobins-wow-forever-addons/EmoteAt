@@ -36,6 +36,17 @@ The CurseForge project ID (1834297) is in the TOC, and the `CF_API_TOKEN`
 secret is set on https://github.com/colbyrobins-wow-forever-addons/EmoteAt.
 Pushing a `v<version>` tag publishes through `.github/workflows/ci-release.yml`.
 
+## 2026-11-28: 1.2.0 release preparation
+
+- User asked to release after being told nothing in 1.2.0 has been tried in
+  game. Recorded as release authorization, not in-game confirmation. All
+  items in the entries below remain pending in game, as do those carried
+  forward from 1.1.0.
+- Version 1.2.0 (minor: new features). Updated the TOC version and notes,
+  `EmoteAt/CHANGELOG.md`, root README, `release/changelog-1.2.0.md`,
+  `release/curseforge-description.md`, and `release/UPLOAD-GUIDE.md`.
+- Runtime files match commit `cdf91ef` apart from the TOC version and notes.
+
 ## 2026-11-28: Wheel key and target-frame placement
 
 - Requested after the action bar button: a configurable key (e.g. R) that

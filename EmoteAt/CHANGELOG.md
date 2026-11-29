@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 - 2026-11-28
 
 - **Action bar button.** Drag the icon under **Action bar button** in
   `/ea config` (or type `/ea button`) onto any action bar. It opens the wheel

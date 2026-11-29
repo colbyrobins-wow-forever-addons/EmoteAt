@@ -1,6 +1,6 @@
 # CurseForge upload kit
 
-Current prepared release: **1.1.0**. Follow `../DEVELOPMENT.md` for development,
+Current prepared release: **1.2.0**. Follow `../DEVELOPMENT.md` for development,
 in-game acceptance, and release preparation. Public upload is a separate step.
 
 ## Automated upload
@@ -34,13 +34,13 @@ must be **Forever 1.60.1**.
 
 ## File upload fields (manual upload only)
 
-- File: `dist/EmoteAt-1.1.0.zip`, built from the tag:
-  `git archive --format=zip --prefix=EmoteAt/ -o dist/EmoteAt-1.1.0.zip v1.1.0:EmoteAt`
-- Display name: **Emote At 1.1.0 — Forever**.
+- File: `dist/EmoteAt-1.2.0.zip`, built from the tag:
+  `git archive --format=zip --prefix=EmoteAt/ -o dist/EmoteAt-1.2.0.zip v1.2.0:EmoteAt`
+- Display name: **Emote At 1.2.0 — Forever**.
 - Game version type/flavor: **Forever**.
 - Supported game version: **1.60.1** (interface 16001).
 - Release type: **Release**.
-- Changelog: paste `changelog-1.1.0.md`.
+- Changelog: paste `changelog-1.2.0.md`.
 - Dependencies / related projects: none.
 
 If Forever or 1.60.1 is unavailable in the upload form, stop and verify the
@@ -51,12 +51,12 @@ Classic Era.
 
 1. Sign into the CurseForge author dashboard and open the Emote At project.
 2. Set the project fields above, upload the logo, and paste the description.
-3. Confirm the automated 1.1.0 file is listed as Forever 1.60.1, or upload the
+3. Confirm the automated 1.2.0 file is listed as Forever 1.60.1, or upload the
    ZIP manually with the fields above.
 4. Submit for moderation and watch notifications for approval or requests.
 
 The ZIP contains one top-level `EmoteAt` folder with its TOC, Lua files,
-README, and CHANGELOG. It excludes tests, scripts, assets, and release files.
+`Bindings.xml`, README, and CHANGELOG. It excludes tests, scripts, assets, and release files.
 
 ## Optional screenshots
 
@@ -68,7 +68,7 @@ a mockup as an in-game screenshot.
 ## Copy-ready upload assistant prompt
 
 ```text
-Help me open my existing CurseForge World of Warcraft addon project "Emote At" (project ID 1834297) and prepare it for its 1.1.0 release. Use the metadata and exact copy in release/UPLOAD-GUIDE.md, release/curseforge-description.md, and release/changelog-1.1.0.md. Upload assets/logo.png as the project logo. Set the main category to Chat & Communication and the additional category to Roleplay. Confirm the 1.1.0 file uploaded by GitHub Actions is marked Forever / 1.60.1 with release type Release; if it is missing, upload dist/EmoteAt-1.1.0.zip with those settings. There are no addon dependencies. Use the MIT license. Set the source link to https://github.com/colbyrobins-wow-forever-addons/EmoteAt and the issues link to https://github.com/colbyrobins-wow-forever-addons/EmoteAt/issues. Do not claim compatibility with Retail or Classic Era. Prepare all fields for review and stop before final public submission.
+Help me open my existing CurseForge World of Warcraft addon project "Emote At" (project ID 1834297) and prepare it for its 1.2.0 release. Use the metadata and exact copy in release/UPLOAD-GUIDE.md, release/curseforge-description.md, and release/changelog-1.2.0.md. Upload assets/logo.png as the project logo. Set the main category to Chat & Communication and the additional category to Roleplay. Confirm the 1.2.0 file uploaded by GitHub Actions is marked Forever / 1.60.1 with release type Release; if it is missing, upload dist/EmoteAt-1.2.0.zip with those settings. There are no addon dependencies. Use the MIT license. Set the source link to https://github.com/colbyrobins-wow-forever-addons/EmoteAt and the issues link to https://github.com/colbyrobins-wow-forever-addons/EmoteAt/issues. Do not claim compatibility with Retail or Classic Era. Prepare all fields for review and stop before final public submission.
 ```
 
 ## Announcement copy
